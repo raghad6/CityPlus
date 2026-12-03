@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ArrowRight, CalendarDays, CheckCircle2, ClipboardEdit, Pencil, Trash2 } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { daysFromNow, date, money } from '@/lib/format';
-import { Avatar, Badge, Button, Card, CardHeader, ConfirmModal, Loading, Progress } from '@/components/ui';
+import { Avatar, Badge, Button, Card, CardHeader, ConfirmModal, Loading, Progress, buttonClasses } from '@/components/ui';
 import { ReportBadge } from '@/features/reports/components/ReportBadge';
 import { useDeleteProject, useProject } from '../hooks';
 import { isOpen } from '../types';
@@ -38,8 +38,8 @@ export function ProjectDetail({ id, area }: { id: string; area: 'admin' | 'porta
   return (
     <div className="space-y-6">
       <div>
-        <Link href={`/${area}/projects`} className="mb-3 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-800">
-          <ArrowRight className="h-4 w-4 ltr:rotate-180" /> {t(area === 'admin' ? 'nav.projects' : 'nav.myProjects')}
+        <Link href={`/${area}/projects`} className="mb-3 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-1 text-sm text-ink-600 hover:text-ink-900 sm:min-h-0">
+          <ArrowRight className="h-4 w-4 ltr:rotate-180" aria-hidden="true" /> {t(area === 'admin' ? 'nav.projects' : 'nav.myProjects')}
         </Link>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
@@ -56,14 +56,22 @@ export function ProjectDetail({ id, area }: { id: string; area: 'admin' | 'porta
             {area === 'admin' ? (
               <>
                 <Button variant="secondary" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmDelete(true)}>{t('common.delete')}</Button>
-                <Link href={reportHref}><Button variant="secondary" icon={<ClipboardEdit className="h-4 w-4" />}>{t('portal.update')}</Button></Link>
-                <Link href={`/admin/projects/${p.id}/edit`}><Button icon={<Pencil className="h-4 w-4" />}>{t('projects.editProject')}</Button></Link>
+                <Link href={reportHref} className={buttonClasses({ variant: 'secondary' })}>
+                  <ClipboardEdit className="h-4 w-4" aria-hidden="true" /> {t('portal.update')}
+                </Link>
+                <Link href={`/admin/projects/${p.id}/edit`} className={buttonClasses()}>
+                  <Pencil className="h-4 w-4" aria-hidden="true" /> {t('projects.editProject')}
+                </Link>
               </>
             ) : (
               open && !hasPending && (
                 <>
-                  <Link href={`${reportHref}?complete=1`}><Button variant="secondary" icon={<CheckCircle2 className="h-4 w-4" />}>{t('portal.markComplete')}</Button></Link>
-                  <Link href={reportHref}><Button icon={<ClipboardEdit className="h-4 w-4" />}>{t('projects.submitReport')}</Button></Link>
+                  <Link href={`${reportHref}?complete=1`} className={buttonClasses({ variant: 'secondary' })}>
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t('portal.markComplete')}
+                  </Link>
+                  <Link href={reportHref} className={buttonClasses()}>
+                    <ClipboardEdit className="h-4 w-4" aria-hidden="true" /> {t('projects.submitReport')}
+                  </Link>
                 </>
               )
             )}
@@ -139,7 +147,7 @@ export function ProjectDetail({ id, area }: { id: string; area: 'admin' | 'porta
           <Card>
             <CardHeader title={t('projects.team')} />
             <ul className="space-y-1 p-3">
-              {!p.assignments?.length && <li className="px-2 py-4 text-center text-sm text-ink-400">{t('projects.noTeam')}</li>}
+              {!p.assignments?.length && <li className="px-2 py-4 text-center text-sm text-ink-600">{t('projects.noTeam')}</li>}
               {p.assignments?.map(({ user }) => (
                 <li key={user.id} className="flex items-center gap-3 rounded-lg px-2 py-2">
                   <Avatar name={user.name} />
@@ -154,13 +162,13 @@ export function ProjectDetail({ id, area }: { id: string; area: 'admin' | 'porta
           <Card>
             <CardHeader title={t('projects.history')} />
             <ol className="space-y-3 p-5">
-              {!p.reports?.length && <li className="py-2 text-center text-sm text-ink-400">{t('projects.noReports')}</li>}
+              {!p.reports?.length && <li className="py-2 text-center text-sm text-ink-600">{t('projects.noReports')}</li>}
               {p.reports?.map((r) => {
                 const inner = (
                   <div className="rounded-lg border border-ink-100 p-3 transition hover:border-brand-200">
                     <div className="flex items-center justify-between gap-2">
                       <ReportBadge status={r.status} />
-                      <span className="text-xs text-ink-400">{date(lang, r.createdAt, true)}</span>
+                      <span className="text-xs text-ink-600">{date(lang, r.createdAt, true)}</span>
                     </div>
                     <div className="mt-2 text-sm text-ink-700">{t('reports.submittedBy', { name: r.author?.name ?? '' })}</div>
                     {r.payload.completionPercent != null && <div className="text-xs text-ink-500">{t('projects.col.progress')}: {r.payload.completionPercent}%</div>}
@@ -169,7 +177,7 @@ export function ProjectDetail({ id, area }: { id: string; area: 'admin' | 'porta
                 );
                 return (
                   <li key={r.id}>
-                    {area === 'admin' ? <Link href={`/admin/reports/${r.id}`}>{inner}</Link> : inner}
+                    {area === 'admin' ? <Link href={`/admin/reports/${r.id}`} className="block rounded-lg">{inner}</Link> : inner}
                   </li>
                 );
               })}

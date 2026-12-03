@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Building, ClipboardCheck, FolderKanban, Plus, Users } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { date } from '@/lib/format';
-import { Badge, Button, Card, Loading, PageHeader, Stat } from '@/components/ui';
+import { Badge, Card, Loading, PageHeader, Stat, buttonClasses } from '@/components/ui';
 import { usePlatformStats, useTenants } from '@/features/platform/hooks';
 
 export default function PlatformHome() {
@@ -18,7 +18,11 @@ export default function PlatformHome() {
       <PageHeader
         title={t('platform.title')}
         subtitle={t('platform.subtitle')}
-        actions={<Link href="/platform/tenants/new"><Button icon={<Plus className="h-4 w-4" />}>{t('platform.newTenant')}</Button></Link>}
+        actions={
+          <Link href="/platform/tenants/new" className={buttonClasses()}>
+            <Plus className="h-4 w-4" aria-hidden="true" /> {t('platform.newTenant')}
+          </Link>
+        }
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label={t('platform.tenants')} value={s.tenants ?? 0} sub={`${s.activeTenants ?? 0} ${t('platform.activeTenants')}`} icon={<Building className="h-5 w-5" />} />
@@ -27,16 +31,16 @@ export default function PlatformHome() {
         <Stat label={t('platform.reports')} value={s.reports ?? 0} icon={<ClipboardCheck className="h-5 w-5" />} tone="accent" />
       </div>
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t('platform.tenants')}>
+          <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-ink-50 text-xs text-ink-500">
               <tr>
-                <th className="px-4 py-3 text-start font-medium">{t('platform.tenants')}</th>
-                <th className="px-4 py-3 text-start font-medium">{t('settings.plan')}</th>
-                <th className="px-4 py-3 text-start font-medium">{t('platform.users')}</th>
-                <th className="px-4 py-3 text-start font-medium">{t('platform.projects')}</th>
-                <th className="px-4 py-3 text-start font-medium">{t('users.status')}</th>
-                <th className="px-4 py-3 text-start font-medium">{t('platform.createdAt')}</th>
+                <th className="whitespace-nowrap px-4 py-3 text-start font-medium">{t('platform.tenants')}</th>
+                <th className="whitespace-nowrap px-4 py-3 text-start font-medium">{t('settings.plan')}</th>
+                <th className="whitespace-nowrap px-4 py-3 text-start font-medium">{t('platform.users')}</th>
+                <th className="whitespace-nowrap px-4 py-3 text-start font-medium">{t('platform.projects')}</th>
+                <th className="whitespace-nowrap px-4 py-3 text-start font-medium">{t('users.status')}</th>
+                <th className="whitespace-nowrap px-4 py-3 text-start font-medium">{t('platform.createdAt')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ink-100">

@@ -8,12 +8,33 @@ import type { ChangePasswordInput, Me, ProfileInput } from './types';
 
 const authKeys = {
   me: ['me'] as const,
+  setupStatus: ['auth', 'setup', 'status'] as const,
   publicTenants: ['public', 'tenants'] as const,
   publicDepartments: (slug: string) => ['public', 'departments', slug] as const,
 };
 
 export function useMe() {
   return useQuery({ queryKey: authKeys.me, queryFn: authApi.me, staleTime: 60_000 });
+}
+
+export function useSetupStatus() {
+  return useQuery({ queryKey: authKeys.setupStatus, queryFn: authApi.setupStatus, retry: false });
+}
+
+export function useSetup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: authApi.setup,
+    onSuccess: () => qc.invalidateQueries({ queryKey: authKeys.setupStatus }),
+  });
+}
+
+export function useForgotPassword() {
+  return useMutation({ mutationFn: authApi.forgotPassword });
+}
+
+export function useConfirmPasswordReset() {
+  return useMutation({ mutationFn: authApi.resetPassword });
 }
 
 /** Signs in and caches the user, so the next page doesn't need to load it again. */

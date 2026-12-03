@@ -86,24 +86,25 @@ export function ProjectWizard({
   return (
     <Card className="overflow-hidden">
       {/* Stepper */}
-      <ol className="flex border-b border-ink-100 bg-ink-50/60 px-2 sm:px-6">
+      <ol className="flex overflow-x-auto border-b border-ink-100 bg-ink-50/60 px-2 scrollbar-thin sm:px-6">
         {steps.map((label, i) => {
           const done = i < step;
           const active = i === step;
           return (
-            <li key={label} className="flex-1">
+            <li key={label} className="min-w-[120px] flex-1 sm:min-w-0">
               <button
                 type="button"
+                aria-current={active ? 'step' : undefined}
                 onClick={() => (i < step || mode === 'admin' ? setStep(i) : next())}
                 className={cn(
-                  'flex w-full flex-col items-center gap-1.5 border-b-2 px-1 py-4 text-center text-xs font-medium transition sm:flex-row sm:justify-center sm:gap-2 sm:text-sm',
-                  active ? 'border-brand-600 text-brand-800' : 'border-transparent text-ink-500 hover:text-ink-800',
+                  'flex min-h-[52px] w-full flex-col items-center justify-center gap-1.5 border-b-2 px-2 py-3 text-center text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 sm:flex-row sm:gap-2 sm:py-4 sm:text-sm',
+                  active ? 'border-brand-600 text-brand-800' : 'border-transparent text-ink-600 hover:text-ink-900',
                 )}
               >
                 <span
                   className={cn(
                     'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                    active ? 'bg-brand-700 text-white' : done ? 'bg-brand-100 text-brand-700' : 'bg-white text-ink-500 ring-1 ring-ink-200',
+                    active ? 'bg-brand-700 text-white' : done ? 'bg-brand-100 text-brand-700' : 'bg-white text-ink-600 ring-1 ring-ink-400',
                   )}
                 >
                   {done ? <Check className="h-4 w-4" /> : i + 1}
@@ -171,7 +172,7 @@ export function ProjectWizard({
                 </Field>
                 <div>
                   <div className="mb-1.5 text-sm font-medium text-ink-800">{t('wiz.extraDepartments')}</div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {departments.filter((d) => d.id !== form.departmentId).map((d) => {
                       const on = extraDeps.includes(d.id);
                       return (
@@ -179,10 +180,11 @@ export function ProjectWizard({
                           key={d.id}
                           type="button"
                           disabled={locked}
+                          aria-pressed={on}
                           onClick={() => setExtraDeps((x) => (on ? x.filter((i) => i !== d.id) : [...x, d.id]))}
                           className={cn(
-                            'rounded-full border px-2.5 py-1 text-xs transition disabled:opacity-60',
-                            on ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-700 hover:border-brand-400',
+                            'min-h-[44px] rounded-full border px-3 py-2 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:opacity-60 sm:min-h-[34px] sm:py-1.5',
+                            on ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-500 bg-white text-ink-700 hover:border-brand-600',
                           )}
                         >
                           {n(d)}
@@ -199,7 +201,7 @@ export function ProjectWizard({
                 <div className="mb-1 text-sm font-medium text-ink-800">{t('wiz.assignees')}</div>
                 <p className="mb-3 text-xs text-ink-500">{t('wiz.assigneesHint')}</p>
                 <div className="relative mb-2">
-                  <Search className="pointer-events-none absolute start-3 top-2.5 h-4 w-4 text-ink-400" />
+                  <Search className="pointer-events-none absolute start-3 top-3.5 h-4 w-4 text-ink-500 sm:top-3" />
                   <Input value={userQuery} onChange={(e) => setUserQuery(e.target.value)} placeholder={t('users.searchPh')} className="ps-9" />
                 </div>
                 <div className="grid max-h-56 gap-1 overflow-y-auto sm:grid-cols-2">
@@ -235,17 +237,35 @@ export function ProjectWizard({
                   {PROJECT_STATUSES.map((s) => <option key={s} value={s}>{t(`status.${s}`)}</option>)}
                 </Select>
               </Field>
-              <Field label={t('wiz.completion')} required={isReq('completionPercent', 1)} error={errors.completionPercent ? t('wiz.fieldRequired') : undefined}>
+              <div role="group" aria-labelledby="wiz-completion-label">
+                <span id="wiz-completion-label" className="mb-1.5 block text-sm font-medium leading-relaxed text-ink-800">
+                  {t('wiz.completion')}
+                  {isReq('completionPercent', 1) && <span className="ms-1 text-accent-600">**</span>}
+                </span>
                 <div className="flex items-center gap-3">
                   <input
-                    type="range" min={0} max={100} step={5}
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    aria-label={t('wiz.completion')}
                     value={Number(form.completionPercent) || 0}
                     onChange={set('completionPercent')}
-                    className="flex-1 accent-brand-600"
+                    className="h-11 flex-1 cursor-pointer accent-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 sm:h-10"
                   />
-                  <Input type="number" min={0} max={100} value={form.completionPercent} onChange={set('completionPercent')} className="w-20 text-center" />
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    aria-label={t('wiz.completion')}
+                    value={form.completionPercent}
+                    onChange={set('completionPercent')}
+                    invalid={errors.completionPercent}
+                    className="w-20 text-center"
+                  />
                 </div>
-              </Field>
+                {errors.completionPercent && <span className="mt-1 block text-xs text-red-600">{t('wiz.fieldRequired')}</span>}
+              </div>
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
               <Field label={t('wiz.reasons')} required={isReq('nonExecutionReasons', 1)} error={errors.nonExecutionReasons ? t('wiz.fieldRequired') : undefined}>
@@ -270,10 +290,11 @@ export function ProjectWizard({
                   <button
                     key={l}
                     type="button"
+                    aria-pressed={form.achievementLevel === l}
                     onClick={() => setForm((f) => ({ ...f, achievementLevel: f.achievementLevel === l ? '' : l }))}
                     className={cn(
-                      'rounded-xl border px-3 py-3 text-sm font-medium transition',
-                      form.achievementLevel === l ? 'border-brand-600 bg-brand-50 text-brand-800 ring-1 ring-brand-600' : 'border-ink-200 text-ink-700 hover:border-brand-300',
+                      'min-h-[44px] rounded-xl border px-3 py-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
+                      form.achievementLevel === l ? 'border-brand-600 bg-brand-50 text-brand-800 ring-1 ring-brand-600' : 'border-ink-500 text-ink-700 hover:border-brand-600',
                     )}
                   >
                     {t(`level.${l}`)}
@@ -334,20 +355,20 @@ export function ProjectWizard({
       </div>
 
       <div className="flex flex-col-reverse gap-3 border-t border-ink-100 bg-ink-50/60 px-5 py-4 sm:flex-row sm:items-center sm:px-8">
-        <div className="text-xs leading-relaxed text-ink-500 sm:flex-1">
+        <div className="text-xs leading-relaxed text-ink-600 sm:flex-1">
           {mode === 'report' && <div>{t('wiz.adminOnly')}</div>}
           {mode === 'report' && <div>{t('common.required')}</div>}
           {Object.values(errors).some(Boolean) && <div className="text-red-600">{t('wiz.fixErrors')}</div>}
         </div>
-        <div className="flex gap-2">
-          {step > 0 && <Button variant="secondary" onClick={() => setStep(step - 1)}>{t('common.back')}</Button>}
+        <div className="flex flex-wrap gap-2">
+          {step > 0 && <Button variant="secondary" className="flex-1 sm:flex-none" onClick={() => setStep(step - 1)}>{t('common.back')}</Button>}
           {mode === 'admin' && step < 3 && (
-            <Button variant="outline" onClick={submit} loading={submitting}>{submitLabel ?? t('common.save')}</Button>
+            <Button variant="outline" className="flex-1 sm:flex-none" onClick={submit} loading={submitting}>{submitLabel ?? t('common.save')}</Button>
           )}
           {step < 3 ? (
-            <Button onClick={next}>{t('common.next')}</Button>
+            <Button className="flex-1 sm:flex-none" onClick={next}>{t('common.next')}</Button>
           ) : (
-            <Button onClick={submit} loading={submitting}>{submitLabel ?? t('common.submit')}</Button>
+            <Button className="flex-1 sm:flex-none" onClick={submit} loading={submitting}>{submitLabel ?? t('common.submit')}</Button>
           )}
         </div>
       </div>

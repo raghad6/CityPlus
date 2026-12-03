@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { FileText } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { date } from '@/lib/format';
-import { Button, Card, Empty, Loading, PageHeader } from '@/components/ui';
+import { Button, Card, Empty, Loading, PageHeader, buttonClasses } from '@/components/ui';
 import { useReports, useWithdrawReport } from '@/features/reports/hooks';
 import { ReportBadge } from '@/features/reports/components/ReportBadge';
 
@@ -39,15 +39,15 @@ export default function MyReports() {
                     </div>
                   )}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {r.status === 'PENDING' && (
                     <Button size="sm" variant="secondary" loading={withdraw.isPending && withdraw.variables === r.id} disabled={withdraw.isPending} onClick={() => withdraw.mutate(r.id)}>
                       {t('reports.withdraw')}
                     </Button>
                   )}
                   {r.status === 'REJECTED' && (
-                    <Link href={`/portal/projects/${r.projectId}/report`}>
-                      <Button size="sm">{t('projects.submitReport')}</Button>
+                    <Link href={`/portal/projects/${r.projectId}/report`} className={buttonClasses({ size: 'sm' })}>
+                      {t('projects.submitReport')}
                     </Link>
                   )}
                 </div>

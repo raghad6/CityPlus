@@ -22,10 +22,18 @@ export function middleware(req: NextRequest) {
     }
   }
 
+  const isPublicAuth =
+    pathname === '/login' ||
+    pathname === '/signup' ||
+    pathname === '/setup' ||
+    pathname === '/forgot-password' ||
+    pathname === '/reset-password' ||
+    pathname.startsWith('/reset-password/');
+
   if ((pathname === '/login' || pathname === '/signup') && role && !expired) {
     return NextResponse.redirect(new URL('/', req.url));
   }
-  if (!area) return NextResponse.next();
+  if (isPublicAuth || !area) return NextResponse.next();
   if (!role || expired) {
     const url = new URL('/login', req.url);
     url.searchParams.set('next', pathname);
@@ -35,4 +43,15 @@ export function middleware(req: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ['/admin/:path*', '/portal/:path*', '/platform/:path*', '/login', '/signup'] };
+export const config = {
+  matcher: [
+    '/admin/:path*',
+    '/portal/:path*',
+    '/platform/:path*',
+    '/login',
+    '/signup',
+    '/setup',
+    '/forgot-password',
+    '/reset-password/:path*',
+  ],
+};

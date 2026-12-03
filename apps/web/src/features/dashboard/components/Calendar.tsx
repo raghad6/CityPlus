@@ -47,15 +47,25 @@ export function Calendar({ projectHref }: { projectHref: (id: string) => string 
       <div className="mb-4 flex items-center justify-between">
         <h3 className="font-semibold text-ink-900">{title}</h3>
         <div className="flex gap-1">
-          <button onClick={() => move(-1)} className="rounded-lg p-1.5 text-ink-500 hover:bg-ink-100" aria-label="previous month">
+          <button
+            type="button"
+            onClick={() => move(-1)}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink-600 hover:bg-ink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 sm:h-9 sm:w-9"
+            aria-label={t('cal.prevMonth')}
+          >
             <ChevronRight className="h-4 w-4 ltr:rotate-180" />
           </button>
-          <button onClick={() => move(1)} className="rounded-lg p-1.5 text-ink-500 hover:bg-ink-100" aria-label="next month">
+          <button
+            type="button"
+            onClick={() => move(1)}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink-600 hover:bg-ink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 sm:h-9 sm:w-9"
+            aria-label={t('cal.nextMonth')}
+          >
             <ChevronLeft className="h-4 w-4 ltr:rotate-180" />
           </button>
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-ink-400">
+      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-ink-600">
         {t('cal.days').split(',').map((d) => <div key={d} className="py-1">{d}</div>)}
       </div>
       <div className="grid grid-cols-7 gap-1">
@@ -67,9 +77,12 @@ export function Calendar({ projectHref }: { projectHref: (id: string) => string 
           return (
             <button
               key={key}
+              type="button"
+              aria-pressed={isSel}
+              aria-current={isToday ? 'date' : undefined}
               onClick={() => setSelected(key)}
               className={cn(
-                'relative flex h-10 flex-col items-center justify-center rounded-lg text-sm tabular-nums transition',
+                'relative flex h-11 flex-col items-center justify-center rounded-lg text-sm tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 sm:h-10',
                 isSel ? 'bg-brand-700 text-white' : isToday ? 'bg-accent-50 font-semibold text-accent-700' : 'text-ink-700 hover:bg-ink-100',
               )}
             >
@@ -77,7 +90,7 @@ export function Calendar({ projectHref }: { projectHref: (id: string) => string 
               {ev.length > 0 && (
                 <span className="absolute bottom-1 flex gap-0.5">
                   {ev.slice(0, 3).map((e, j) => (
-                    <span key={j} className={cn('h-1 w-1 rounded-full', isSel ? 'bg-white' : e.type === 'due' ? 'bg-accent-500' : 'bg-brand-500')} />
+                    <span key={j} className={cn('h-1 w-1 rounded-full', isSel ? 'bg-white' : e.type === 'due' ? 'bg-accent-600' : 'bg-brand-600')} />
                   ))}
                 </span>
               )}
@@ -87,14 +100,14 @@ export function Calendar({ projectHref }: { projectHref: (id: string) => string 
       </div>
       <div className="mt-4 space-y-2 border-t border-ink-100 pt-3">
         {selectedEvents.length === 0 ? (
-          <p className="py-1 text-center text-xs text-ink-400">{t('cal.noEvents')}</p>
+          <p className="py-1 text-center text-xs text-ink-600">{t('cal.noEvents')}</p>
         ) : (
           selectedEvents.map((e) => (
-            <Link key={e.projectId + e.type} href={projectHref(e.projectId)} className="flex items-start gap-2 rounded-lg p-1.5 text-sm hover:bg-ink-50">
+            <Link key={e.projectId + e.type} href={projectHref(e.projectId)} className="flex min-h-[44px] items-start gap-2 rounded-lg p-2 text-sm hover:bg-ink-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
               {e.type === 'due' ? <Flag className="mt-0.5 h-4 w-4 shrink-0 text-accent-600" /> : <PlayCircle className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />}
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 text-ink-800">{e.title}</span>
-                <span className="text-xs" style={{ color: STATUS_STYLE[e.status].color }}>
+                <span className="text-xs font-medium" style={{ color: STATUS_STYLE[e.status].color }}>
                   {t(e.type === 'due' ? 'cal.due' : 'cal.start')} · {t(`status.${e.status}`)}
                 </span>
               </span>

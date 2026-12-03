@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/i18n';
 import { daysFromNow, date, money } from '@/lib/format';
-import { Button, Card, ConfirmModal, Empty, Input, Loading, PageHeader, ProgressLabel, Select } from '@/components/ui';
+import { Button, Card, ConfirmModal, Empty, Input, Loading, PageHeader, ProgressLabel, Select, buttonClasses } from '@/components/ui';
 import { useDepartments } from '@/features/departments/hooks';
 import { projectsApi } from '@/features/projects/api';
 import { useDeleteProjects, useProjects } from '@/features/projects/hooks';
@@ -16,7 +16,7 @@ import { isOpen, PROJECT_STATUSES } from '@/features/projects/types';
 import { ImportModal } from './_components/ImportModal';
 import { StatusBadge } from '@/features/projects/components/StatusBadge';
 
-const CHECKBOX = 'h-4 w-4 cursor-pointer rounded border-ink-300 text-brand-600 accent-brand-600';
+const CHECKBOX = 'h-4 w-4 cursor-pointer rounded border-ink-500 text-brand-600 accent-brand-600';
 
 function ProjectsList() {
   const { t, n, lang } = useI18n();
@@ -84,11 +84,11 @@ function ProjectsList() {
         actions={
           <>
             <Button variant="secondary" icon={<Upload className="h-4 w-4" />} onClick={() => setImportOpen(true)}>{t('common.import')}</Button>
-            <a href={projectsApi.exportUrl(exportFilters)}>
-              <Button variant="secondary" icon={<Download className="h-4 w-4" />}>{t('common.export')}</Button>
+            <a href={projectsApi.exportUrl(exportFilters)} className={buttonClasses({ variant: 'secondary' })}>
+              <Download className="h-4 w-4" aria-hidden="true" /> {t('common.export')}
             </a>
-            <Link href="/admin/projects/new">
-              <Button icon={<Plus className="h-4 w-4" />}>{t('projects.new')}</Button>
+            <Link href="/admin/projects/new" className={buttonClasses()}>
+              <Plus className="h-4 w-4" aria-hidden="true" /> {t('projects.new')}
             </Link>
           </>
         }
@@ -97,7 +97,7 @@ function ProjectsList() {
       <Card className="mb-4 p-3">
         <div className="grid gap-2 md:grid-cols-[1fr_repeat(4,minmax(0,170px))]">
           <div className="relative">
-            <Search className="pointer-events-none absolute start-3 top-2.5 h-4 w-4 text-ink-400" />
+            <Search className="pointer-events-none absolute start-3 top-3.5 h-4 w-4 text-ink-500 sm:top-3" aria-hidden="true" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('projects.searchPh')} className="ps-9" />
           </div>
           <Select value={filters.status} onChange={(e) => update({ status: e.target.value })} aria-label={t('projects.filterStatus')}>
@@ -122,9 +122,9 @@ function ProjectsList() {
       </Card>
 
       {selected.size > 0 && (
-        <Card className="mb-4 flex items-center justify-between gap-3 border-accent-200 bg-accent-50/60 px-4 py-2.5">
+        <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 border-accent-200 bg-accent-50/60 px-4 py-2.5">
           <span className="text-sm font-medium text-ink-800">{t('projects.selected', { n: selected.size })}</span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>{t('projects.clearSelection')}</Button>
             <Button variant="danger" size="sm" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmOpen(true)}>{t('projects.deleteSelected')}</Button>
           </div>
@@ -139,24 +139,28 @@ function ProjectsList() {
             icon={<FolderKanban className="h-6 w-6" />}
             title={t('projects.empty')}
             body={t('projects.emptyBody')}
-            action={<Link href="/admin/projects/new"><Button icon={<Plus className="h-4 w-4" />}>{t('projects.new')}</Button></Link>}
+            action={
+              <Link href="/admin/projects/new" className={buttonClasses()}>
+                <Plus className="h-4 w-4" aria-hidden="true" /> {t('projects.new')}
+              </Link>
+            }
           />
         ) : (
           <>
             {/* Desktop table */}
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-sm">
+            <div className="hidden overflow-x-auto md:block" tabIndex={0} role="region" aria-label={t('projects.title')}>
+              <table className="w-full min-w-[680px] text-sm">
                 <thead className="bg-ink-50 text-xs text-ink-500">
                   <tr>
                     <th className="w-10 py-3 ps-4">
                       <input type="checkbox" className={CHECKBOX} checked={allOnPage} onChange={toggleAllOnPage} aria-label={t('projects.selectAll')} />
                     </th>
-                    <th className="px-4 py-3 text-start font-medium">{t('projects.col.project')}</th>
-                    <th className="px-4 py-3 text-start font-medium">{t('projects.col.department')}</th>
-                    <th className="px-4 py-3 text-start font-medium">{t('projects.col.status')}</th>
-                    <th className="px-4 py-3 text-start font-medium">{t('projects.col.progress')}</th>
-                    <th className="px-4 py-3 text-start font-medium">{t('projects.col.cost')}</th>
-                    <th className="px-4 py-3 text-start font-medium">{t('projects.col.due')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-start font-medium">{t('projects.col.project')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-start font-medium">{t('projects.col.department')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-start font-medium">{t('projects.col.status')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-start font-medium">{t('projects.col.progress')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-start font-medium">{t('projects.col.cost')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-start font-medium">{t('projects.col.due')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-ink-100">
@@ -214,11 +218,11 @@ function ProjectsList() {
             <div className="flex items-center justify-between border-t border-ink-100 px-4 py-3 text-sm text-ink-500">
               <span>{t('projects.showing', { from, to, total: data.total })}</span>
               <div className="flex gap-1">
-                <Button variant="ghost" size="sm" disabled={data.page <= 1} onClick={() => update({ page: data.page - 1 })} aria-label="previous">
-                  <ChevronRight className="h-4 w-4 ltr:rotate-180" />
+                <Button variant="ghost" size="sm" disabled={data.page <= 1} onClick={() => update({ page: data.page - 1 })} aria-label={t('common.back')}>
+                  <ChevronRight className="h-4 w-4 ltr:rotate-180" aria-hidden="true" />
                 </Button>
-                <Button variant="ghost" size="sm" disabled={to >= data.total} onClick={() => update({ page: data.page + 1 })} aria-label="next">
-                  <ChevronLeft className="h-4 w-4 ltr:rotate-180" />
+                <Button variant="ghost" size="sm" disabled={to >= data.total} onClick={() => update({ page: data.page + 1 })} aria-label={t('common.next')}>
+                  <ChevronLeft className="h-4 w-4 ltr:rotate-180" aria-hidden="true" />
                 </Button>
               </div>
             </div>

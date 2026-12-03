@@ -31,17 +31,17 @@ export default function ActivityPage() {
                     <span className="text-ink-600">{t(`action.${l.action}` as DictKey)}</span>
                     {l.summary && <div className="mt-0.5 line-clamp-2 text-xs text-ink-500">{l.summary}</div>}
                   </div>
-                  <time className="shrink-0 text-xs tabular-nums text-ink-400">{date(lang, l.createdAt, true)}</time>
+                  <time className="shrink-0 text-xs tabular-nums text-ink-600">{date(lang, l.createdAt, true)}</time>
                 </li>
               ))}
             </ul>
             <div className="flex items-center justify-end gap-1 border-t border-ink-100 px-4 py-3">
-              <Button variant="ghost" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="previous">
-                <ChevronRight className="h-4 w-4 ltr:rotate-180" />
+              <Button variant="ghost" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label={t('common.back')}>
+                <ChevronRight className="h-4 w-4 ltr:rotate-180" aria-hidden="true" />
               </Button>
               <span className="text-sm tabular-nums text-ink-500">{page}</span>
-              <Button variant="ghost" size="sm" disabled={page * data.pageSize >= data.total} onClick={() => setPage(page + 1)} aria-label="next">
-                <ChevronLeft className="h-4 w-4 ltr:rotate-180" />
+              <Button variant="ghost" size="sm" disabled={page * data.pageSize >= data.total} onClick={() => setPage(page + 1)} aria-label={t('common.next')}>
+                <ChevronLeft className="h-4 w-4 ltr:rotate-180" aria-hidden="true" />
               </Button>
             </div>
           </>

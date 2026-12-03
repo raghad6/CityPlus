@@ -33,7 +33,7 @@ export default function SettingsPage() {
             <Field label={t('settings.logo')}><Input dir="ltr" type="url" value={form.logoUrl} onChange={set('logoUrl')} placeholder="https://" /></Field>
             <div className="flex items-center justify-between gap-4 rounded-xl bg-ink-50 p-4">
               <span className="text-sm text-ink-800">{t('settings.requireApproval')}</span>
-              <Toggle checked={form.requireApproval} onChange={(v) => setForm((f) => ({ ...f, requireApproval: v }))} />
+              <Toggle checked={form.requireApproval} onChange={(v) => setForm((f) => ({ ...f, requireApproval: v }))} label={t('settings.requireApproval')} />
             </div>
             <Button loading={save.isPending} onClick={() => save.mutate({ ...form, planYear: Number(form.planYear), nameEn: form.nameEn || undefined, city: form.city || undefined, logoUrl: form.logoUrl || undefined })}>{t('common.saveChanges')}</Button>
           </div>

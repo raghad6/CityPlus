@@ -58,13 +58,13 @@ export default function PortalHome() {
           <Card>
             <CardHeader title={t('portal.recentReports')} />
             <ul className="divide-y divide-ink-100 px-5 py-2">
-              {data.reports.length === 0 && <li className="py-6 text-center text-sm text-ink-400">{t('reports.empty')}</li>}
+              {data.reports.length === 0 && <li className="py-6 text-center text-sm text-ink-600">{t('reports.empty')}</li>}
               {data.reports.map((r) => (
                 <li key={r.id} className="py-3">
                   <Link href={`/portal/projects/${r.project.id}`} className="line-clamp-1 text-sm font-medium text-ink-800 hover:text-brand-700">{r.project.componentName}</Link>
                   <div className="mt-1 flex items-center justify-between">
                     <ReportBadge status={r.status} />
-                    <span className="text-xs text-ink-400">{date(lang, r.createdAt)}</span>
+                    <span className="text-xs text-ink-600">{date(lang, r.createdAt)}</span>
                   </div>
                 </li>
               ))}

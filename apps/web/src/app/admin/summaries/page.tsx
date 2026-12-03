@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Download, FileBarChart, Plus, Trash2 } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { date, money } from '@/lib/format';
-import { Badge, Button, Card, ConfirmModal, Empty, Loading, PageHeader } from '@/components/ui';
+import { Badge, Button, Card, ConfirmModal, Empty, Loading, PageHeader, buttonClasses } from '@/components/ui';
 import { summariesApi } from '@/features/summaries/api';
 import { useDeleteSummary, useSummaries } from '@/features/summaries/hooks';
 import { CreateSummaryModal } from './_components/CreateSummaryModal';
@@ -52,12 +52,14 @@ export default function SummariesPage() {
                       {t('summaries.line', { p: r.totals.projects, c: r.totals.avgCompletion, o: r.totals.overdue, s: money(lang, r.totals.spentK) })}
                     </div>
                   )}
-                  <div className="mt-0.5 text-[11px] text-ink-400">
+                  <div className="mt-0.5 text-[11px] text-ink-600">
                     {t('summaries.createdAt')}: {date(lang, r.createdAt, true)} · {r.createdById ? t('summaries.manual') : t('summaries.auto')}
                   </div>
                 </Link>
-                <div className="flex shrink-0 gap-2">
-                  <a href={summariesApi.exportUrl(r.id)}><Button variant="secondary" size="sm" icon={<Download className="h-4 w-4" />}>Excel</Button></a>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <a href={summariesApi.exportUrl(r.id)} className={buttonClasses({ variant: 'secondary', size: 'sm' })}>
+                    <Download className="h-4 w-4" aria-hidden="true" /> Excel
+                  </a>
                   <Button variant="ghost" size="sm" onClick={() => setToDelete(r.id)} aria-label={t('common.delete')}><Trash2 className="h-4 w-4" /></Button>
                 </div>
               </li>

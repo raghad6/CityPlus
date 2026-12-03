@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { CheckCircle2, ClipboardEdit } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { daysFromNow, date } from '@/lib/format';
-import { Button, Card, Progress } from '@/components/ui';
+import { Card, Progress, buttonClasses } from '@/components/ui';
 import type { StaffProject } from '@/features/dashboard/types';
 import { isOpen } from '../types';
 import { StatusBadge } from './StatusBadge';
@@ -35,12 +35,12 @@ export function ProjectCard({ p }: { p: StaffProject }) {
         {!open && <span>{t('portal.lastUpdate', { d: date(lang, p.updatedAt) })}</span>}
       </div>
       {open && (
-        <div className="mt-4 flex gap-2 border-t border-ink-100 pt-4">
-          <Link href={`/portal/projects/${p.id}/report`} className="flex-1">
-            <Button size="sm" className="w-full" icon={<ClipboardEdit className="h-4 w-4" />}>{t('portal.update')}</Button>
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-ink-100 pt-4">
+          <Link href={`/portal/projects/${p.id}/report`} className={buttonClasses({ size: 'sm', className: 'flex-1' })}>
+            <ClipboardEdit className="h-4 w-4" aria-hidden="true" /> {t('portal.update')}
           </Link>
-          <Link href={`/portal/projects/${p.id}/report?complete=1`}>
-            <Button size="sm" variant="secondary" icon={<CheckCircle2 className="h-4 w-4" />}>{t('portal.markComplete')}</Button>
+          <Link href={`/portal/projects/${p.id}/report?complete=1`} className={buttonClasses({ size: 'sm', variant: 'secondary' })}>
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t('portal.markComplete')}
           </Link>
         </div>
       )}

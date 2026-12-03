@@ -31,9 +31,15 @@ export function Empty({ icon, title, body, action }: { icon?: React.ReactNode; t
 
 export function Progress({ value, className, tone }: { value: number; className?: string; tone?: 'auto' | 'brand' }) {
   const v = Math.max(0, Math.min(100, value || 0));
-  const color = tone === 'brand' ? 'bg-brand-600' : v >= 80 ? 'bg-brand-600' : v >= 40 ? 'bg-amber-500' : 'bg-accent-500';
+  const color = tone === 'brand' ? 'bg-brand-600' : v >= 80 ? 'bg-brand-600' : v >= 40 ? 'bg-amber-700' : 'bg-accent-600';
   return (
-    <div className={cn('h-2 w-full overflow-hidden rounded-full bg-ink-100', className)}>
+    <div
+      role="progressbar"
+      aria-valuenow={Math.round(v)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      className={cn('h-2 w-full overflow-hidden rounded-full bg-ink-100', className)}
+    >
       <div className={cn('h-full rounded-full transition-all', color)} style={{ width: `${v}%` }} />
     </div>
   );

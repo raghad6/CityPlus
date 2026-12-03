@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { ClipboardCheck } from 'lucide-react';
+import { ArrowRight, ClipboardCheck } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { date } from '@/lib/format';
 import { Avatar, Card, Empty, Loading, PageHeader, Segmented } from '@/components/ui';
@@ -48,14 +48,16 @@ export default function ReportsPage() {
                       {r.author?.department && ` · ${n(r.author.department)}`}
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
                     {r.payload.completionPercent != null && (
-                      <span className="tabular-nums text-ink-600">
-                        {r.project?.completionPercent}% → <b className="text-brand-700">{r.payload.completionPercent}%</b>
+                      <span className="inline-flex items-center gap-1 tabular-nums text-ink-600">
+                        <span>{r.project?.completionPercent}%</span>
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
+                        <b className="text-brand-700">{r.payload.completionPercent}%</b>
                       </span>
                     )}
                     <ReportBadge status={r.status} />
-                    <span className="text-xs text-ink-400">{date(lang, r.createdAt, true)}</span>
+                    <span className="text-xs text-ink-600">{date(lang, r.createdAt, true)}</span>
                   </div>
                 </Link>
               </li>

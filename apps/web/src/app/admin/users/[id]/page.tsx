@@ -57,8 +57,8 @@ export default function UserPage({ params }: { params: { id: string } }) {
     <>
       <PageHeader
         back={
-          <Link href="/admin/users" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-800">
-            <ArrowRight className="h-4 w-4 ltr:rotate-180" /> {t('users.title')}
+          <Link href="/admin/users" className="mb-3 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-1 text-sm text-ink-600 hover:text-ink-900 sm:min-h-0">
+            <ArrowRight className="h-4 w-4 ltr:rotate-180" aria-hidden="true" /> {t('users.title')}
           </Link>
         }
         title={
@@ -128,7 +128,7 @@ export default function UserPage({ params }: { params: { id: string } }) {
           <CardHeader title={t('users.projects')} subtitle={t('users.projectsHint')} />
           <div className="p-5 pb-2">
             <div className="relative">
-              <Search className="pointer-events-none absolute start-3 top-2.5 h-4 w-4 text-ink-400" />
+              <Search className="pointer-events-none absolute start-3 top-3.5 h-4 w-4 text-ink-500 sm:top-3" aria-hidden="true" />
               <Input value={pq} onChange={(e) => setPq(e.target.value)} placeholder={t('projects.searchPh')} className="ps-9" />
             </div>
           </div>

@@ -6,7 +6,7 @@ import { Suspense, useState } from 'react';
 import { Check, Search, UserPlus, Users, X } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { date } from '@/lib/format';
-import { Avatar, Badge, Button, Card, CardHeader, Empty, Input, Loading, PageHeader, Select } from '@/components/ui';
+import { Avatar, Badge, Button, Card, CardHeader, Empty, Input, Loading, PageHeader, Select, buttonClasses } from '@/components/ui';
 import { useDepartments } from '@/features/departments/hooks';
 import { useApproveUser, useDeclineUser, usePendingUsers, useUsers } from '@/features/users/hooks';
 import { AddUserModal } from './_components/AddUserModal';
@@ -49,8 +49,8 @@ function UsersList() {
                   <div className="font-medium text-ink-900">{u.name}</div>
                   <div className="text-sm text-ink-500"><span dir="ltr">{u.email}</span>{u.department && ` · ${n(u.department)}`}</div>
                 </div>
-                <div className="text-xs text-ink-400">{date(lang, u.createdAt)}</div>
-                <div className="flex gap-2">
+                <div className="text-xs text-ink-600">{date(lang, u.createdAt)}</div>
+                <div className="flex flex-wrap gap-2">
                   <Button
                     size="sm"
                     icon={<Check className="h-4 w-4" />}
@@ -70,7 +70,7 @@ function UsersList() {
                   >
                     {t('users.decline')}
                   </Button>
-                  <Link href={`/admin/users/${u.id}`}><Button size="sm" variant="ghost">{t('common.view')}</Button></Link>
+                  <Link href={`/admin/users/${u.id}`} className={buttonClasses({ size: 'sm', variant: 'ghost' })}>{t('common.view')}</Link>
                 </div>
               </li>
             ))}
@@ -81,14 +81,14 @@ function UsersList() {
       <Card className="mb-4 p-3">
         <div className="grid gap-2 sm:grid-cols-[1fr_200px_200px]">
           <div className="relative">
-            <Search className="pointer-events-none absolute start-3 top-2.5 h-4 w-4 text-ink-400" />
+            <Search className="pointer-events-none absolute start-3 top-3.5 h-4 w-4 text-ink-500 sm:top-3" aria-hidden="true" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('users.searchPh')} className="ps-9" />
           </div>
-          <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+          <Select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} aria-label={t('projects.filterDept')}>
             <option value="">{t('projects.filterDept')}: {t('common.all')}</option>
             {departments.map((d) => <option key={d.id} value={d.id}>{n(d)}</option>)}
           </Select>
-          <Select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t('users.status')}>
             <option value="">{t('users.status')}: {t('common.all')}</option>
             <option value="ACTIVE">{t('userStatus.ACTIVE')}</option>
             <option value="DISABLED">{t('userStatus.DISABLED')}</option>
@@ -117,7 +117,7 @@ function UsersList() {
                     <Badge className={u.role === 'ADMIN' ? 'bg-brand-700 text-white' : 'bg-ink-100 text-ink-700'}>{t(`role.${u.role}`)}</Badge>
                     <UserStatusBadge status={u.status} />
                     <span className="text-xs text-ink-500">{t('users.projectsCount', { n: u._count?.assignments ?? 0 })}</span>
-                    <span className="hidden w-28 text-end text-xs text-ink-400 md:block">{u.lastLoginAt ? date(lang, u.lastLoginAt) : t('users.never')}</span>
+                    <span className="hidden w-28 text-end text-xs text-ink-600 md:block">{u.lastLoginAt ? date(lang, u.lastLoginAt) : t('users.never')}</span>
                   </div>
                 </Link>
               </li>

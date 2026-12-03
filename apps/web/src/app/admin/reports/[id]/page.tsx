@@ -7,7 +7,7 @@ import { ArrowRight, Check, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/i18n';
 import { date } from '@/lib/format';
-import { Avatar, Button, Card, CardHeader, Field, Loading, Modal, PageHeader, Textarea } from '@/components/ui';
+import { Avatar, Badge, Button, Card, CardHeader, Field, Loading, Modal, PageHeader, Textarea } from '@/components/ui';
 import { useApproveReport, useRejectReport, useReport } from '@/features/reports/hooks';
 import { formatField, REPORT_FIELDS } from '@/features/reports/report-fields';
 import { ReportBadge } from '@/features/reports/components/ReportBadge';
@@ -32,7 +32,10 @@ export default function ReviewReportPage({ params }: { params: { id: string } })
     <>
       <PageHeader
         back={
-          <Link href="/admin/reports" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-800">
+          <Link
+            href="/admin/reports"
+            className="mb-3 inline-flex min-h-[44px] items-center gap-1 rounded-lg py-2 text-sm text-ink-600 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 sm:min-h-0 sm:py-0"
+          >
             <ArrowRight className="h-4 w-4 ltr:rotate-180" /> {t('reports.title')}
           </Link>
         }
@@ -40,15 +43,43 @@ export default function ReviewReportPage({ params }: { params: { id: string } })
         actions={<ReportBadge status={r.status} />}
       />
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <Card className="overflow-hidden lg:col-span-2">
           <CardHeader title={t('reports.changes')} />
-          <div className="overflow-x-auto p-2">
-            <table className="w-full text-sm">
-              <thead className="text-xs text-ink-500">
+          {/* Mobile stacked diff cards (<640px) */}
+          <dl className="divide-y divide-ink-100 p-4 pt-3 sm:hidden">
+            {rows.map((f) => {
+              const cur = formatField(f.kind, project[f.key], lang, t);
+              const next = formatField(f.kind, payload[f.key], lang, t);
+              const changed = r.status === 'PENDING' && cur !== next;
+              return (
+                <div key={f.key} className={cn('space-y-2 py-3', changed && '-mx-4 bg-amber-50/60 px-4')}>
+                  <dt className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink-700">
+                    <span>{t(f.label)}</span>
+                    {changed && <Badge className="bg-amber-100 text-amber-900">{t('reports.changed')}</Badge>}
+                  </dt>
+                  <dd className="grid gap-2 text-sm">
+                    <div className="min-w-0">
+                      <span className="block text-xs text-ink-600">{t('reports.current')}</span>
+                      <span className="block whitespace-pre-line break-words text-ink-600">{r.status === 'PENDING' ? cur : '—'}</span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-xs text-ink-600">{t('reports.proposed')}</span>
+                      <span className={cn('block whitespace-pre-line break-words', changed ? 'font-medium text-ink-900' : 'text-ink-700')}>{next}</span>
+                    </div>
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+
+          {/* Tablet / Desktop diff table (>=640px) */}
+          <div className="hidden overflow-x-auto p-2 sm:block" tabIndex={0} role="region" aria-label={t('reports.changes')}>
+            <table className="w-full min-w-[520px] text-sm">
+              <thead className="text-xs text-ink-600">
                 <tr>
-                  <th className="px-3 py-2 text-start font-medium">{t('reports.field')}</th>
-                  <th className="px-3 py-2 text-start font-medium">{t('reports.current')}</th>
-                  <th className="px-3 py-2 text-start font-medium">{t('reports.proposed')}</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('reports.field')}</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('reports.current')}</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('reports.proposed')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink-100">
@@ -58,9 +89,14 @@ export default function ReviewReportPage({ params }: { params: { id: string } })
                   const changed = r.status === 'PENDING' && cur !== next;
                   return (
                     <tr key={f.key} className={cn(changed && 'bg-amber-50/60')}>
-                      <td className="w-1/4 px-3 py-2.5 align-top text-ink-600">{t(f.label)}</td>
-                      <td className="px-3 py-2.5 align-top whitespace-pre-line text-ink-500">{r.status === 'PENDING' ? cur : '—'}</td>
-                      <td className={cn('px-3 py-2.5 align-top whitespace-pre-line', changed ? 'font-medium text-ink-900' : 'text-ink-700')}>{next}</td>
+                      <td className="w-1/4 px-3 py-2.5 align-top text-ink-700">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{t(f.label)}</span>
+                          {changed && <Badge className="bg-amber-100 text-amber-900">{t('reports.changed')}</Badge>}
+                        </div>
+                      </td>
+                      <td className="break-words px-3 py-2.5 align-top whitespace-pre-line text-ink-600">{r.status === 'PENDING' ? cur : '—'}</td>
+                      <td className={cn('break-words px-3 py-2.5 align-top whitespace-pre-line', changed ? 'font-medium text-ink-900' : 'text-ink-700')}>{next}</td>
                     </tr>
                   );
                 })}
@@ -73,13 +109,13 @@ export default function ReviewReportPage({ params }: { params: { id: string } })
           <Card className="p-5">
             <div className="flex items-center gap-3">
               <Avatar name={r.author?.name ?? '?'} />
-              <div>
-                <div className="font-medium text-ink-900">{r.author?.name}</div>
-                <div className="text-xs text-ink-500">{r.author?.department ? n(r.author.department) : r.author?.email}</div>
+              <div className="min-w-0">
+                <div className="truncate font-medium text-ink-900">{r.author?.name}</div>
+                <div className="truncate text-xs text-ink-600">{r.author?.department ? n(r.author.department) : r.author?.email}</div>
               </div>
             </div>
-            <div className="mt-3 text-xs text-ink-500">{date(lang, r.createdAt, true)}</div>
-            <Link href={`/admin/projects/${r.projectId}`} className="mt-3 block text-sm font-medium text-brand-700 hover:underline">
+            <div className="mt-3 text-xs text-ink-600">{date(lang, r.createdAt, true)}</div>
+            <Link href={`/admin/projects/${r.projectId}`} className="mt-3 inline-flex min-h-[44px] items-center text-sm font-medium text-brand-700 hover:underline sm:min-h-0">
               {r.project.componentName}
             </Link>
           </Card>
@@ -89,11 +125,11 @@ export default function ReviewReportPage({ params }: { params: { id: string } })
               <Field label={t('reports.note')}>
                 <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
               </Field>
-              <div className="flex gap-2">
-                <Button className="flex-1" icon={<Check className="h-4 w-4" />} loading={approve.isPending} disabled={reject.isPending} onClick={() => approve.mutate(note)}>
+              <div className="flex flex-wrap gap-2">
+                <Button className="min-w-[120px] flex-1" icon={<Check className="h-4 w-4" />} loading={approve.isPending} disabled={reject.isPending} onClick={() => approve.mutate(note)}>
                   {t('reports.approve')}
                 </Button>
-                <Button variant="secondary" className="flex-1" icon={<X className="h-4 w-4" />} onClick={() => setRejectOpen(true)}>
+                <Button variant="secondary" className="min-w-[120px] flex-1" icon={<X className="h-4 w-4" />} onClick={() => setRejectOpen(true)}>
                   {t('reports.reject')}
                 </Button>
               </div>

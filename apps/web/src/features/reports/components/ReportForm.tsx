@@ -30,7 +30,10 @@ export function ReportForm({ id, area }: { id: string; area: 'admin' | 'portal' 
     <>
       <PageHeader
         back={
-          <Link href={`/${area}/projects/${id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-800">
+          <Link
+            href={`/${area}/projects/${id}`}
+            className="mb-3 inline-flex min-h-[44px] items-center gap-1 rounded-lg py-2 text-sm text-ink-600 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 sm:min-h-0 sm:py-0"
+          >
             <ArrowRight className="h-4 w-4 ltr:rotate-180" /> {p.componentName}
           </Link>
         }

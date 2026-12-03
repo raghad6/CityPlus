@@ -60,8 +60,12 @@ export function LangToggle({ className }: { className?: string }) {
   const { t, lang, setLang } = useI18n();
   return (
     <button
+      type="button"
       onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
-      className={cn('inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-ink-600 hover:bg-ink-100', className)}
+      className={cn(
+        'inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-ink-600 hover:bg-ink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 sm:min-h-[36px]',
+        className,
+      )}
     >
       <Globe className="h-4 w-4" />
       {t('common.language')}
@@ -78,15 +82,24 @@ export function AppShell({ nav, children, profileHref }: { nav: NavItem[]; child
 
   useEffect(() => setOpen(false), [pathname]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
   const isActive = (item: NavItem) =>
     item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + '/');
 
   const sidebar = (
     <div className="flex h-full flex-col bg-brand-900 text-brand-50">
-      <div className="px-5 py-5">
+      <div className="px-5 py-5 pe-14 lg:pe-5">
         <Logo light subtitle={me?.tenant ? n(me.tenant) : me?.role === 'SUPER_ADMIN' ? t('nav.platform') : undefined} />
       </div>
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2 scrollbar-thin">
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2 scrollbar-thin" aria-label={t('common.menu')}>
         {nav.map((item) => {
           const active = isActive(item);
           const Icon = item.icon;
@@ -94,15 +107,16 @@ export function AppShell({ nav, children, profileHref }: { nav: NavItem[]; child
             <Link
               key={item.href}
               href={item.href}
+              aria-current={active ? 'page' : undefined}
               className={cn(
-                'group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition',
+                'group flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900',
                 active ? 'bg-white text-brand-900 shadow-sm' : 'text-brand-100 hover:bg-white/10 hover:text-white',
               )}
             >
               <Icon className={cn('h-5 w-5 shrink-0', active ? 'text-brand-700' : 'text-brand-300 group-hover:text-white')} />
               <span className="flex-1">{t(item.label)}</span>
               {!!item.badge && (
-                <span className="rounded-full bg-accent-500 px-2 py-0.5 text-[11px] font-semibold leading-none text-white">{item.badge}</span>
+                <span className="rounded-full bg-accent-600 px-2 py-0.5 text-[11px] font-semibold leading-none text-white">{item.badge}</span>
               )}
             </Link>
           );
@@ -110,7 +124,10 @@ export function AppShell({ nav, children, profileHref }: { nav: NavItem[]; child
       </nav>
       <div className="border-t border-white/10 p-3">
         {me && (
-          <Link href={profileHref} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-white/10">
+          <Link
+            href={profileHref}
+            className="flex min-h-[44px] items-center gap-3 rounded-lg px-2 py-2 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+          >
             <Avatar name={me.name} className="bg-white/15 text-white" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium text-white">{me.name}</div>
@@ -121,8 +138,9 @@ export function AppShell({ nav, children, profileHref }: { nav: NavItem[]; child
           </Link>
         )}
         <button
+          type="button"
           onClick={logout}
-          className="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-200 hover:bg-white/10 hover:text-white"
+          className="mt-1 flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
         >
           <LogOut className="h-4 w-4 rtl:rotate-180" />
           {t('common.logout')}
@@ -133,16 +151,28 @@ export function AppShell({ nav, children, profileHref }: { nav: NavItem[]; child
 
   return (
     <div className="min-h-screen">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand-700 focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg"
+      >
+        {t('common.skipToContent')}
+      </a>
+
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 lg:block print:hidden">{sidebar}</aside>
 
       {/* Mobile drawer */}
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={t('common.menu')}>
           <div className="absolute inset-0 bg-ink-950/40" onClick={() => setOpen(false)} />
           <aside className="absolute inset-y-0 start-0 w-72 max-w-[85%]">
             {sidebar}
-            <button onClick={() => setOpen(false)} className="absolute end-3 top-5 rounded-lg p-1 text-white/80 hover:bg-white/10" aria-label="close">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="absolute end-2 top-3 inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/90 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900"
+              aria-label={t('common.close')}
+            >
               <X className="h-5 w-5" />
             </button>
           </aside>
@@ -150,20 +180,30 @@ export function AppShell({ nav, children, profileHref }: { nav: NavItem[]; child
       )}
 
       <div className="lg:ps-64 print:ps-0">
-        <header className="sticky top-0 z-20 flex h-14 print:hidden items-center gap-3 border-b border-ink-100 bg-white/90 px-4 backdrop-blur sm:px-6">
-          <button onClick={() => setOpen(true)} className="rounded-lg p-1.5 text-ink-600 hover:bg-ink-100 lg:hidden" aria-label="menu">
+        <header className="sticky top-0 z-20 flex h-14 print:hidden items-center gap-2 border-b border-ink-100 bg-white/90 px-3 backdrop-blur sm:gap-3 sm:px-6">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-600 hover:bg-ink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 lg:hidden"
+            aria-label={t('common.menu')}
+            aria-expanded={open}
+          >
             <Menu className="h-5 w-5" />
           </button>
-          <div className="truncate text-sm font-medium text-ink-600">{me?.tenant ? n(me.tenant) : ''}</div>
-          <div className="ms-auto flex items-center gap-1">
+          <div className="min-w-0 truncate text-sm font-medium text-ink-600">{me?.tenant ? n(me.tenant) : ''}</div>
+          <div className="ms-auto flex shrink-0 items-center gap-1">
             <LangToggle />
             {me?.tenant && <NotificationBell />}
-            <Link href={profileHref} className="rounded-lg p-2 text-ink-600 hover:bg-ink-100" aria-label={t('common.profile')}>
+            <Link
+              href={profileHref}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink-600 hover:bg-ink-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 sm:h-10 sm:w-10"
+              aria-label={t('common.profile')}
+            >
               <UserRound className="h-5 w-5" />
             </Link>
           </div>
         </header>
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
+        <main id="main-content" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
           {isLoading ? (
             <div className="flex justify-center py-24">
               <Spinner />

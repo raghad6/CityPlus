@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { ArrowRight, CalendarClock, CheckCircle2, ClipboardCheck, Download, FolderKanban, Gauge, Printer, Wallet, AlertTriangle } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { date, money } from '@/lib/format';
-import { Badge, Button, Card, CardHeader, Loading, PageHeader, ProgressLabel, Stat } from '@/components/ui';
+import { Badge, Button, buttonClasses, Card, CardHeader, Loading, PageHeader, ProgressLabel, Stat } from '@/components/ui';
 import { StatusBadge } from '@/features/projects/components/StatusBadge';
 import { summariesApi } from '@/features/summaries/api';
 import { useSummary } from '@/features/summaries/hooks';
@@ -17,20 +17,20 @@ function ProjectTable({ title, rows }: { title: DictKey; rows: SummaryRow[] }) {
   const { t, n, lang } = useI18n();
   return (
     <Card className="break-inside-avoid overflow-hidden">
-      <CardHeader title={<>{t(title)} <span className="text-sm font-normal text-ink-400">({rows.length})</span></>} />
+      <CardHeader title={<>{t(title)} <span className="text-sm font-normal text-ink-600">({rows.length})</span></>} />
       {!rows.length ? (
-        <p className="px-5 py-5 text-sm text-ink-400">{t('summaries.none')}</p>
+        <p className="px-5 py-5 text-sm text-ink-600">{t('summaries.none')}</p>
       ) : (
-        <div className="overflow-x-auto px-2 pb-3 pt-2">
-          <table className="w-full text-sm">
-            <thead className="text-xs text-ink-500">
+        <div className="overflow-x-auto px-2 pb-3 pt-2" tabIndex={0} role="region" aria-label={t(title)}>
+          <table className="w-full min-w-[620px] text-sm">
+            <thead className="text-xs text-ink-600">
               <tr>
-                <th className="px-3 py-2 text-start font-medium">{t('projects.col.project')}</th>
-                <th className="px-3 py-2 text-start font-medium">{t('projects.col.department')}</th>
-                <th className="px-3 py-2 text-start font-medium">{t('projects.col.status')}</th>
-                <th className="px-3 py-2 text-start font-medium">{t('projects.col.progress')}</th>
-                <th className="px-3 py-2 text-start font-medium">{t('projects.col.due')}</th>
-                <th className="px-3 py-2 text-start font-medium">{t('projects.col.cost')}</th>
+                <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('projects.col.project')}</th>
+                <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('projects.col.department')}</th>
+                <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('projects.col.status')}</th>
+                <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('projects.col.progress')}</th>
+                <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('projects.col.due')}</th>
+                <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('projects.col.cost')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ink-100">
@@ -40,8 +40,8 @@ function ProjectTable({ title, rows }: { title: DictKey; rows: SummaryRow[] }) {
                   <td className="px-3 py-2 text-ink-600">{r.department ? n({ name: r.department, nameEn: r.departmentEn }) : '—'}</td>
                   <td className="px-3 py-2"><StatusBadge status={r.status as any} /></td>
                   <td className="px-3 py-2"><ProgressLabel value={r.completionPercent} /></td>
-                  <td className="px-3 py-2 tabular-nums text-ink-600">{date(lang, r.dueDate)}</td>
-                  <td className="px-3 py-2 tabular-nums text-ink-600">{money(lang, r.totalCostK)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums text-ink-600">{date(lang, r.dueDate)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums text-ink-600">{money(lang, r.totalCostK)}</td>
                 </tr>
               ))}
             </tbody>
@@ -63,16 +63,22 @@ export default function SummaryPage({ params }: { params: { id: string } }) {
     <div className="space-y-6">
       <PageHeader
         back={
-          <Link href="/admin/summaries" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-800 print:hidden">
+          <Link
+            href="/admin/summaries"
+            className="mb-3 inline-flex min-h-[44px] items-center gap-1 rounded-lg py-2 text-sm text-ink-600 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 sm:min-h-0 sm:py-0 print:hidden"
+          >
             <ArrowRight className="h-4 w-4 ltr:rotate-180" /> {t('nav.summaries')}
           </Link>
         }
         title={<>{t(`summaries.kind.${r.kind}`)}: {periodLabel(lang, r.periodStart, r.periodEnd)}</>}
         subtitle={<>{n(d.tenant)} · {t('summaries.asOf', { date: date(lang, d.generatedAt, true) })}</>}
         actions={
-          <div className="flex gap-2 print:hidden">
+          <div className="flex flex-wrap gap-2 print:hidden">
             <Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>{t('summaries.print')}</Button>
-            <a href={summariesApi.exportUrl(r.id)}><Button icon={<Download className="h-4 w-4" />}>{t('summaries.excel')}</Button></a>
+            <a href={summariesApi.exportUrl(r.id)} className={buttonClasses()}>
+              <Download className="h-4 w-4" />
+              {t('summaries.excel')}
+            </a>
           </div>
         }
       />
@@ -102,25 +108,25 @@ export default function SummaryPage({ params }: { params: { id: string } }) {
         </Card>
         <Card className="break-inside-avoid overflow-hidden lg:col-span-2">
           <CardHeader title={t('summaries.byDept')} />
-          <div className="overflow-x-auto px-2 pb-3 pt-2">
-            <table className="w-full text-sm">
-              <thead className="text-xs text-ink-500">
+          <div className="overflow-x-auto px-2 pb-3 pt-2" tabIndex={0} role="region" aria-label={t('summaries.byDept')}>
+            <table className="w-full min-w-[520px] text-sm">
+              <thead className="text-xs text-ink-600">
                 <tr>
-                  <th className="px-3 py-2 text-start font-medium">{t('projects.col.department')}</th>
-                  <th className="px-3 py-2 text-start font-medium">{t('summaries.projects')}</th>
-                  <th className="px-3 py-2 text-start font-medium">{t('projects.col.progress')}</th>
-                  <th className="px-3 py-2 text-start font-medium">{t('projects.col.cost')}</th>
-                  <th className="px-3 py-2 text-start font-medium">{t('dash.spent')}</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('projects.col.department')}</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('summaries.projects')}</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('projects.col.progress')}</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('projects.col.cost')}</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-start font-medium">{t('dash.spent')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink-100">
                 {d.byDepartment.map((x, i) => (
                   <tr key={i}>
                     <td className="px-3 py-2 text-ink-800">{x.name ? n(x) : t('summaries.noDept')}</td>
-                    <td className="px-3 py-2 tabular-nums">{x.count}</td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{x.count}</td>
                     <td className="px-3 py-2"><ProgressLabel value={x.avgCompletion} /></td>
-                    <td className="px-3 py-2 tabular-nums">{money(lang, x.totalCostK)}</td>
-                    <td className="px-3 py-2 tabular-nums">{money(lang, x.spentK)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{money(lang, x.totalCostK)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{money(lang, x.spentK)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -137,12 +143,12 @@ export default function SummaryPage({ params }: { params: { id: string } }) {
 
       <div>
         <Card className="break-inside-avoid">
-          <CardHeader title={<>{t('summaries.reports')} <span className="text-sm font-normal text-ink-400">({d.reports.submitted})</span></>} />
-          {!d.reports.items.length ? <p className="px-5 py-5 text-sm text-ink-400">{t('summaries.none')}</p> : (
+          <CardHeader title={<>{t('summaries.reports')} <span className="text-sm font-normal text-ink-600">({d.reports.submitted})</span></>} />
+          {!d.reports.items.length ? <p className="px-5 py-5 text-sm text-ink-600">{t('summaries.none')}</p> : (
             <ul className="divide-y divide-ink-100 px-5 pb-3">
               {d.reports.items.map((x, i) => (
                 <li key={i} className="flex items-center justify-between gap-3 py-2 text-sm">
-                  <span className="min-w-0"><span className="block truncate text-ink-900">{x.project}</span><span className="text-xs text-ink-500">{x.author} · {date(lang, x.date)}</span></span>
+                  <span className="min-w-0"><span className="block truncate text-ink-900">{x.project}</span><span className="text-xs text-ink-600">{x.author} · {date(lang, x.date)}</span></span>
                   <Badge className="shrink-0 bg-ink-100 text-ink-600">{t(`reportStatus.${x.status}` as DictKey)}</Badge>
                 </li>
               ))}

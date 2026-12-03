@@ -30,7 +30,12 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
     headers: body && !isForm ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? (isForm ? (body as FormData) : JSON.stringify(body)) : undefined,
   });
-  if (res.status === 401 && typeof window !== 'undefined' && !path.startsWith('/auth/login')) {
+  const isPublicAuthCall =
+    path.startsWith('/auth/login') ||
+    path.startsWith('/auth/setup') ||
+    path.startsWith('/auth/forgot-password') ||
+    path.startsWith('/auth/reset-password');
+  if (res.status === 401 && typeof window !== 'undefined' && !isPublicAuthCall) {
     // Session is no longer valid (expired, disabled user, suspended municipality): clear the cookie and sign in again.
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => undefined);
     if (!window.location.pathname.startsWith('/login')) window.location.href = '/login';

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { AlertCircle, MailCheck } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { useErrorMessage } from '@/lib/query';
-import { Button, Field, Input, Select } from '@/components/ui';
+import { Button, Field, Input, Select, buttonClasses } from '@/components/ui';
 import { usePublicDepartments, usePublicTenants, useSignup } from '@/features/auth/hooks';
 import { AuthLayout } from '../_components/AuthLayout';
 
@@ -38,12 +38,12 @@ export default function SignupPage() {
       <AuthLayout>
         <div className="text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-700">
-            <MailCheck className="h-7 w-7" />
+            <MailCheck className="h-7 w-7" aria-hidden="true" />
           </div>
           <h1 className="mt-5 text-2xl font-bold">{t('auth.signup.done')}</h1>
           <p className="mt-2 text-ink-500">{t('auth.signup.doneBody')}</p>
-          <Link href="/login" className="mt-6 inline-block">
-            <Button variant="secondary">{t('auth.login')}</Button>
+          <Link href="/login" className={buttonClasses({ variant: 'secondary', className: 'mt-6' })}>
+            {t('auth.login')}
           </Link>
         </div>
       </AuthLayout>
@@ -56,8 +56,8 @@ export default function SignupPage() {
       <p className="mt-2 text-ink-500">{t('auth.signup.subtitle')}</p>
       <form onSubmit={submit} className="mt-8 space-y-4">
         {error && (
-          <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             {error}
           </div>
         )}

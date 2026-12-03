@@ -23,24 +23,43 @@ export function Field({
 }
 
 const inputBase =
-  'w-full rounded-lg border border-ink-200 bg-white px-3 text-sm text-ink-900 placeholder:text-ink-400 shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:bg-ink-50 disabled:text-ink-500';
+  'w-full rounded-lg border border-ink-500 bg-white px-3 text-sm text-ink-900 placeholder:text-ink-500 shadow-sm transition focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/25 disabled:bg-ink-50 disabled:text-ink-500';
 
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(
   function Input({ className, invalid, ...rest }, ref) {
-    return <input ref={ref} className={cn(inputBase, 'h-10', invalid && 'border-red-400', className)} {...rest} />;
+    return (
+      <input
+        ref={ref}
+        aria-invalid={invalid || undefined}
+        className={cn(inputBase, 'h-11 sm:h-10', invalid && 'border-red-600', className)}
+        {...rest}
+      />
+    );
   },
 );
 
 export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }>(
   function Textarea({ className, invalid, ...rest }, ref) {
-    return <textarea ref={ref} className={cn(inputBase, 'min-h-[96px] py-2 leading-relaxed', invalid && 'border-red-400', className)} {...rest} />;
+    return (
+      <textarea
+        ref={ref}
+        aria-invalid={invalid || undefined}
+        className={cn(inputBase, 'min-h-[96px] py-2.5 leading-relaxed', invalid && 'border-red-600', className)}
+        {...rest}
+      />
+    );
   },
 );
 
 export const Select = forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }>(
   function Select({ className, invalid, children, ...rest }, ref) {
     return (
-      <select ref={ref} className={cn(inputBase, 'h-10 pe-8', invalid && 'border-red-400', className)} {...rest}>
+      <select
+        ref={ref}
+        aria-invalid={invalid || undefined}
+        className={cn(inputBase, 'h-11 sm:h-10 pe-8', invalid && 'border-red-600', className)}
+        {...rest}
+      >
         {children}
       </select>
     );
@@ -56,17 +75,21 @@ export function Toggle({ checked, onChange, disabled, label }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cn(
-        'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50',
-        checked ? 'bg-brand-600' : 'bg-ink-200',
-      )}
+      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:opacity-50 sm:min-h-[32px]"
     >
       <span
         className={cn(
-          'inline-block h-5 w-5 rounded-full bg-white shadow transition-transform',
-          checked ? 'translate-x-[22px] rtl:-translate-x-[22px]' : 'translate-x-0.5 rtl:-translate-x-0.5',
+          'relative inline-flex h-6 w-11 items-center rounded-full transition-colors',
+          checked ? 'bg-brand-600' : 'bg-ink-500',
         )}
-      />
+      >
+        <span
+          className={cn(
+            'inline-block h-5 w-5 rounded-full bg-white shadow transition-transform',
+            checked ? 'translate-x-[22px] rtl:-translate-x-[22px]' : 'translate-x-0.5 rtl:-translate-x-0.5',
+          )}
+        />
+      </span>
     </button>
   );
 }

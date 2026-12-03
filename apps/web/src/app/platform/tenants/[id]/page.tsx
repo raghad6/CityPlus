@@ -23,7 +23,7 @@ export default function TenantPage({ params }: { params: { id: string } }) {
   return (
     <>
       <PageHeader
-        back={<Link href="/platform" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-800"><ArrowRight className="h-4 w-4 ltr:rotate-180" /> {t('platform.tenants')}</Link>}
+        back={<Link href="/platform" className="mb-3 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-1 text-sm text-ink-600 hover:text-ink-900 sm:min-h-0"><ArrowRight className="h-4 w-4 ltr:rotate-180" aria-hidden="true" /> {t('platform.tenants')}</Link>}
         title={n(data)}
         subtitle={<code>{data.slug}</code>}
         actions={
@@ -80,7 +80,7 @@ export default function TenantPage({ params }: { params: { id: string } }) {
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium">{u.name}</div>
                     <div className="truncate text-xs text-ink-500" dir="ltr">{u.email}</div>
-                    <div className="text-xs text-ink-400">{u.lastLoginAt ? date(lang, u.lastLoginAt, true) : t('users.never')}</div>
+                    <div className="text-xs text-ink-600">{u.lastLoginAt ? date(lang, u.lastLoginAt, true) : t('users.never')}</div>
                   </div>
                 </li>
               ))}

@@ -34,7 +34,7 @@ export default function MyProjects() {
           ]}
         />
         <div className="relative sm:w-72">
-          <Search className="pointer-events-none absolute start-3 top-2.5 h-4 w-4 text-ink-400" />
+          <Search className="pointer-events-none absolute start-3 top-3.5 h-4 w-4 text-ink-500 sm:top-3" aria-hidden="true" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.search')} className="ps-9" />
         </div>
       </div>

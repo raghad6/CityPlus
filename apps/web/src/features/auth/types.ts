@@ -18,6 +18,19 @@ export interface ProfileInput { name: string; phone?: string }
 
 export interface ChangePasswordInput { currentPassword: string; newPassword: string }
 
+export interface SetupStatusResponse { needsSetup: boolean }
+
+export interface SetupOwnerInput {
+  bootstrapToken: string;
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface ForgotPasswordInput { email: string }
+
+export interface ResetPasswordInput { token: string; newPassword: string }
+
 /** A municipality as listed on the public sign-up form. */
 export interface PublicTenant { slug: string; name: string; nameEn?: string | null }
 
