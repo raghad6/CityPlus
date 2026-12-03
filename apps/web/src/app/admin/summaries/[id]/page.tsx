@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, CalendarClock, CheckCircle2, ClipboardCheck, Download, FolderKanban, Gauge, Printer, Wallet, AlertTriangle } from 'lucide-react';
+import { ArrowRight, CalendarClock, CheckCircle2, ClipboardCheck, Download, FolderKanban, Gauge, Mail, Printer, Wallet, AlertTriangle } from 'lucide-react';
+import { toast } from 'sonner';
 import { useI18n } from '@/i18n';
 import { date, money } from '@/lib/format';
 import { Badge, Button, buttonClasses, Card, CardHeader, Loading, PageHeader, ProgressLabel, Stat } from '@/components/ui';
 import { StatusBadge } from '@/features/projects/components/StatusBadge';
 import { summariesApi } from '@/features/summaries/api';
-import { useSummary } from '@/features/summaries/hooks';
+import { useSendSummaryEmail, useSummary } from '@/features/summaries/hooks';
 import { periodLabel } from '@/features/summaries/period';
 import type { SummaryRow } from '@/features/summaries/types';
 import type { DictKey } from '@/i18n';
@@ -55,6 +56,19 @@ function ProjectTable({ title, rows }: { title: DictKey; rows: SummaryRow[] }) {
 export default function SummaryPage({ params }: { params: { id: string } }) {
   const { t, n, lang } = useI18n();
   const { data: r, isLoading } = useSummary(params.id);
+  const sendEmail = useSendSummaryEmail({
+    onSuccess: (res) => {
+      if (res.sent === 0 && res.failed > 0) {
+        toast.warning(t('summaries.emailFailed', { failed: res.failed }));
+      } else if (res.sent === 0 && res.recipients.length === 0) {
+        toast.warning(t('summaries.emailNoRecipients'));
+      } else if (res.failed > 0) {
+        toast.warning(t('summaries.emailPartial', { sent: res.sent, failed: res.failed }));
+      } else {
+        toast.success(t('summaries.emailSent', { n: res.sent }));
+      }
+    },
+  });
   if (isLoading || !r) return <Loading />;
   const d = r.data;
   const tt = d.totals;
@@ -67,16 +81,24 @@ export default function SummaryPage({ params }: { params: { id: string } }) {
             href="/admin/summaries"
             className="mb-3 inline-flex min-h-[44px] items-center gap-1 rounded-lg py-2 text-sm text-ink-600 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 sm:min-h-0 sm:py-0 print:hidden"
           >
-            <ArrowRight className="h-4 w-4 ltr:rotate-180" /> {t('nav.summaries')}
+            <ArrowRight className="h-4 w-4 ltr:rotate-180" aria-hidden="true" /> {t('nav.summaries')}
           </Link>
         }
         title={<>{t(`summaries.kind.${r.kind}`)}: {periodLabel(lang, r.periodStart, r.periodEnd)}</>}
         subtitle={<>{n(d.tenant)} · {t('summaries.asOf', { date: date(lang, d.generatedAt, true) })}</>}
         actions={
           <div className="flex flex-wrap gap-2 print:hidden">
-            <Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>{t('summaries.print')}</Button>
+            <Button variant="secondary" icon={<Printer className="h-4 w-4" aria-hidden="true" />} onClick={() => window.print()}>{t('summaries.print')}</Button>
+            <Button
+              variant="outline"
+              icon={<Mail className="h-4 w-4" aria-hidden="true" />}
+              loading={sendEmail.isPending}
+              onClick={() => sendEmail.mutate(r.id)}
+            >
+              {t('summaries.sendEmail')}
+            </Button>
             <a href={summariesApi.exportUrl(r.id)} className={buttonClasses()}>
-              <Download className="h-4 w-4" />
+              <Download className="h-4 w-4" aria-hidden="true" />
               {t('summaries.excel')}
             </a>
           </div>

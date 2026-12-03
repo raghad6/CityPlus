@@ -1,6 +1,6 @@
 'use client';
 
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAction, type ActionOptions } from '@/lib/query';
 import { dashboardKeys } from '@/features/dashboard/hooks';
 import { projectsApi } from './api';
@@ -44,6 +44,16 @@ export function useDeleteProjects(opts?: ActionOptions<{ deleted: number }, stri
   return useAction(projectsApi.removeMany, { ...opts, invalidate: affected });
 }
 
-export function useImportProjects(opts?: ActionOptions<ImportResult, File>) {
-  return useAction(projectsApi.import, { ...opts, invalidate: affected });
+export function useImportProjects(opts?: ActionOptions<ImportResult, { file: File; dryRun?: boolean }>) {
+  const qc = useQueryClient();
+  return useAction(
+    ({ file, dryRun }: { file: File; dryRun?: boolean }) => projectsApi.import(file, dryRun),
+    {
+      ...opts,
+      onSuccess: (r, v) => {
+        if (!v.dryRun) affected.forEach((k) => qc.invalidateQueries({ queryKey: k }));
+        opts?.onSuccess?.(r, v);
+      },
+    },
+  );
 }

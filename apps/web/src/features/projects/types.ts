@@ -40,17 +40,33 @@ export interface ProjectFilters {
 /** Body sent when creating or editing a project (built by the wizard). */
 export type ProjectInput = Record<string, unknown> & { extraDepartmentIds?: string[]; assigneeIds?: string[] };
 
+export interface ImportIssue {
+  row: number;
+  severity: 'ERROR' | 'WARNING';
+  code: string;
+  field?: string;
+  message: string;
+  projectName?: string;
+}
+
 export interface ImportResult {
+  jobId?: string;
+  dryRun?: boolean;
+  totalRows?: number;
   created: number;
   /** Rows that matched an existing project and changed it. */
   updated: number;
   /** Rows that matched an existing project with nothing new. */
   unchanged: number;
-  errors: { row: number; message: string }[];
+  skippedTotals?: number;
+  rejected?: number;
+  warningCount?: number;
   sheet: string;
   headerRow: number;
   /** Sheet columns that were matched to a project field. */
   matched: { column: string; field: string; label: string; labelEn: string }[];
   /** Sheet columns that matched no field and were skipped. */
   ignored: string[];
+  issues?: ImportIssue[];
+  errors: { row: number; message: string }[];
 }

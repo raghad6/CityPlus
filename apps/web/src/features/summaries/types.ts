@@ -26,3 +26,4 @@ export interface SummaryData {
 interface SummaryBase { id: string; kind: SummaryKind; periodStart: string; periodEnd: string; createdById: string | null; createdAt: string }
 export interface SummaryListItem extends SummaryBase { totals: SummaryTotals | null }
 export interface SummaryReport extends SummaryBase { data: SummaryData }
+export interface SendSummaryEmailResult { ok: true; recipients: string[]; sent: number; failed: number }

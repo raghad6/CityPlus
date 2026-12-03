@@ -22,7 +22,7 @@ export interface NavItem {
 export function Logo({ light, subtitle }: { light?: boolean; subtitle?: string }) {
   const { t } = useI18n();
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex min-w-0 items-center gap-2.5">
       <svg viewBox="0 0 64 64" className="h-9 w-9 shrink-0" aria-hidden>
         <rect width="64" height="64" rx="16" fill={light ? '#ffffff1a' : '#156253'} />
         {/* City skyline with a plus: City+ */}

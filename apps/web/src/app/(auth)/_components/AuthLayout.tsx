@@ -13,10 +13,10 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
   ];
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
-      <div className="flex flex-col px-6 py-6 sm:px-12">
-        <div className="flex items-center justify-between">
+      <div className="flex min-w-0 flex-col px-4 py-6 sm:px-12">
+        <div className="flex items-center justify-between gap-2">
           <Logo subtitle={t('app.tagline')} />
-          <LangToggle />
+          <LangToggle className="shrink-0" />
         </div>
         <div className="flex flex-1 items-center justify-center py-10">
           <div className="w-full max-w-md">{children}</div>
