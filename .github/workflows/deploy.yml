@@ -39,11 +39,23 @@ jobs:
           POSTGRES_DB: cityplus_ci
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+      mailpit:
+        image: axllent/mailpit:v1.21
+        ports:
+          - "1025:1025"
+          - "8025:8025"
     env:
       DATABASE_URL: postgresql://postgres:ci_ephemeral_password@localhost:5432/cityplus_ci
       JWT_SECRET: ci-test-only-secret-at-least-32-chars-long
+      BOOTSTRAP_TOKEN: ci-bootstrap-token-at-least-32-chars-long
+      WEB_ORIGIN: http://localhost:3000
       COOKIE_SECURE: "true"
       SEED_DEMO: "false"
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      MAIL_FROM: "CityPlus CI <noreply@cityplus.ps>"
+      MAILPIT_API_URL: http://127.0.0.1:8025/api/v1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -62,9 +74,10 @@ jobs:
         run: npm --prefix apps/api run test:e2e
       - name: Install Web dependencies (deterministic)
         run: npm --prefix apps/web ci
-      - name: Typecheck & build Web
+      - name: Typecheck, lint & build Web
         run: |
           npx --prefix apps/web tsc -p apps/web --noEmit
+          npm --prefix apps/web run lint
           npm --prefix apps/web run build
 
   publish-images:
