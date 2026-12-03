@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Res } from '@nestjs/common';
 import { Response } from 'express';
 import { AuthUser, CurrentUser, Roles, TenantId } from '../common/decorators';
 import { CreateSummaryDto } from './summaries.dto';
@@ -32,6 +32,12 @@ export class SummariesController {
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="cityplus-report-${r.periodStart.toISOString().slice(0, 10)}.xlsx"`);
     res.send(buf);
+  }
+
+  @Post(':id/send')
+  @HttpCode(200)
+  send(@CurrentUser() user: AuthUser, @TenantId() tenantId: string, @Param('id') id: string) {
+    return this.summaries.sendSummaryEmail(tenantId, id, user);
   }
 
   @Delete(':id')

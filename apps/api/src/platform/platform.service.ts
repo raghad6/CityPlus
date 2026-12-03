@@ -60,7 +60,7 @@ export class PlatformService {
       await tx.user.create({
         data: {
           tenantId: t.id, name: dto.adminName, email: adminEmail,
-          passwordHash: await bcrypt.hash(dto.adminPassword, 10), role: 'ADMIN', status: 'ACTIVE',
+          passwordHash: await bcrypt.hash(dto.adminPassword, 12), role: 'ADMIN', status: 'ACTIVE',
         },
       });
       return t;

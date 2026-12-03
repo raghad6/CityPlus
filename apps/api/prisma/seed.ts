@@ -33,7 +33,11 @@ const DURA_PROJECTS: {
 ];
 
 async function main() {
-  const hash = (p: string) => bcrypt.hash(p, 10);
+  if (process.env.NODE_ENV === 'production' && process.env.SEED_DEMO !== 'true') {
+    console.error('Refusing to run demo seed in production (NODE_ENV=production and SEED_DEMO !== "true").');
+    process.exit(1);
+  }
+  const hash = (p: string) => bcrypt.hash(p, 12);
 
   await prisma.user.upsert({
     where: { email: 'owner@cityplus.app' },

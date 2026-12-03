@@ -1,29 +1,30 @@
 import { Controller, Get, Param, Post, Query } from '@nestjs/common';
-import { AuthUser, CurrentUser } from '../common/decorators';
+import { AuthUser, CurrentUser, Roles, TenantId } from '../common/decorators';
 import { NotificationsService } from './notifications.service';
 
-/** The signed-in user's own notifications (any role). */
+/** The signed-in municipality user's own notifications. */
 @Controller('notifications')
+@Roles('ADMIN', 'STAFF')
 export class NotificationsController {
   constructor(private notifications: NotificationsService) {}
 
   @Get()
-  list(@CurrentUser() user: AuthUser, @Query('unread') unread?: string) {
-    return this.notifications.list(user.id, unread === '1' || unread === 'true');
+  list(@CurrentUser() user: AuthUser, @TenantId() tenantId: string, @Query('unread') unread?: string) {
+    return this.notifications.list(tenantId, user.id, unread === '1' || unread === 'true');
   }
 
   @Get('count')
-  count(@CurrentUser() user: AuthUser) {
-    return this.notifications.unreadCount(user.id);
+  count(@CurrentUser() user: AuthUser, @TenantId() tenantId: string) {
+    return this.notifications.unreadCount(tenantId, user.id);
   }
 
   @Post('read-all')
-  readAll(@CurrentUser() user: AuthUser) {
-    return this.notifications.markAllRead(user.id);
+  readAll(@CurrentUser() user: AuthUser, @TenantId() tenantId: string) {
+    return this.notifications.markAllRead(tenantId, user.id);
   }
 
   @Post(':id/read')
-  read(@CurrentUser() user: AuthUser, @Param('id') id: string) {
-    return this.notifications.markRead(user.id, id);
+  read(@CurrentUser() user: AuthUser, @TenantId() tenantId: string, @Param('id') id: string) {
+    return this.notifications.markRead(tenantId, user.id, id);
   }
 }

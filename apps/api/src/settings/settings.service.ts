@@ -16,8 +16,19 @@ export class SettingsService {
   }
 
   async update(user: AuthUser, tenantId: string, dto: UpdateSettingsDto) {
-    const t = await this.prisma.tenant.update({ where: { id: tenantId }, data: dto });
-    await this.audit.log(user, 'settings.update', 'Tenant', tenantId, JSON.stringify(dto));
+    const data: UpdateSettingsDto = {
+      ...dto,
+      ...(dto.reportRecipientEmails !== undefined
+        ? {
+            reportRecipientEmails: [
+              ...new Set(dto.reportRecipientEmails.map((e) => e.trim().toLowerCase())),
+            ],
+          }
+        : {}),
+    };
+    const t = await this.prisma.tenant.update({ where: { id: tenantId }, data });
+    await this.audit.log(user, 'settings.update', 'Tenant', tenantId, JSON.stringify(data));
     return t;
   }
 }
+

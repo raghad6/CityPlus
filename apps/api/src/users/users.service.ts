@@ -49,7 +49,7 @@ export class UsersService {
       data: {
         tenantId, name: dto.name, email, phone: dto.phone, role: dto.role ?? 'STAFF', status: 'ACTIVE',
         departmentId: dto.departmentId || null,
-        passwordHash: await bcrypt.hash(dto.password, 10),
+        passwordHash: await bcrypt.hash(dto.password, 12),
         assignments: { create: projectIds.map((projectId) => ({ projectId })) },
       },
       select: userSelect,
@@ -77,7 +77,7 @@ export class UsersService {
     if (dto.departmentId !== undefined) {
       data.department = dto.departmentId ? { connect: { id: dto.departmentId } } : { disconnect: true };
     }
-    const user = await this.prisma.user.update({ where: { id }, data, select: userSelect });
+    const user = await this.prisma.user.update({ where: { id, tenantId }, data, select: userSelect });
     const action = dto.status && dto.status !== existing.status
       ? (dto.status === 'ACTIVE' ? (existing.status === 'PENDING' ? 'user.approve' : 'user.enable') : 'user.disable')
       : 'user.update';
@@ -90,7 +90,7 @@ export class UsersService {
     const user = await this.ensure(tenantId, id);
     const projectIds = await this.validProjectIds(tenantId, ids);
     await this.prisma.$transaction([
-      this.prisma.projectAssignment.deleteMany({ where: { userId: id } }),
+      this.prisma.projectAssignment.deleteMany({ where: { userId: id, user: { tenantId } } }),
       this.prisma.projectAssignment.createMany({ data: projectIds.map((projectId) => ({ projectId, userId: id })) }),
     ]);
     await this.audit.log(actor, 'user.assign', 'User', id, `${user.name}: ${projectIds.length}`);
@@ -99,7 +99,7 @@ export class UsersService {
 
   async resetPassword(actor: AuthUser, tenantId: string, id: string, password: string) {
     const user = await this.ensure(tenantId, id);
-    await this.prisma.user.update({ where: { id }, data: { passwordHash: await bcrypt.hash(password, 10) } });
+    await this.prisma.user.update({ where: { id, tenantId }, data: { passwordHash: await bcrypt.hash(password, 12) } });
     await this.audit.log(actor, 'user.resetPassword', 'User', id, user.name);
     return { ok: true };
   }
@@ -108,7 +108,7 @@ export class UsersService {
   async remove(actor: AuthUser, tenantId: string, id: string) {
     if (id === actor.id) throw new BadRequestException({ code: 'CANNOT_DELETE_SELF' });
     const user = await this.ensure(tenantId, id);
-    await this.prisma.user.delete({ where: { id } });
+    await this.prisma.user.delete({ where: { id, tenantId } });
     await this.audit.log(actor, 'user.delete', 'User', id, `${user.name} <${user.email}>`);
     return { ok: true };
   }

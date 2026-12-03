@@ -1,6 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { NotificationType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
+import { ProjectAlertType } from '../mail/mail.templates';
+
+export interface NotificationRecipient {
+  id: string;
+  role: string;
+  email: string;
+  name: string;
+}
 
 interface NotificationInput {
   type: NotificationType;
@@ -12,31 +21,41 @@ interface NotificationInput {
   link?: string;
 }
 
+const PROJECT_EMAIL_ALERT_TYPES = new Set<NotificationType>([
+  'PROJECT_STARTED',
+  'PROJECT_DUE',
+  'PROJECT_COMPLETED',
+]);
+
 /**
- * In-app notifications. Every notification goes through `send`, so an email channel can be added
- * here later without touching the features that notify.
+ * In-app notifications and project lifecycle email alerts.
+ * Every lifecycle event goes through `send`, which persists in-app notifications
+ * and dispatches bilingual Arabic RTL + English emails via MailService.
  */
 @Injectable()
 export class NotificationsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private mail: MailService) {}
 
-  /** The people to tell about a project: the municipality's admins plus the staff assigned to it. */
-  async projectRecipients(tenantId: string, projectId: string) {
+  /** The people to tell about a project: the municipality's active admins plus active staff assigned to it. */
+  async projectRecipients(tenantId: string, projectId: string): Promise<NotificationRecipient[]> {
     return this.prisma.user.findMany({
       where: {
         tenantId,
         status: 'ACTIVE',
-        OR: [{ role: 'ADMIN' }, { assignments: { some: { projectId } } }],
+        OR: [{ role: 'ADMIN' }, { assignments: { some: { projectId, project: { tenantId } } } }],
       },
-      select: { id: true, role: true },
+      select: { id: true, role: true, email: true, name: true },
     });
   }
 
-  async admins(tenantId: string) {
-    return this.prisma.user.findMany({ where: { tenantId, status: 'ACTIVE', role: 'ADMIN' }, select: { id: true, role: true } });
+  async admins(tenantId: string): Promise<NotificationRecipient[]> {
+    return this.prisma.user.findMany({
+      where: { tenantId, status: 'ACTIVE', role: 'ADMIN' },
+      select: { id: true, role: true, email: true, name: true },
+    });
   }
 
-  async send(tenantId: string, recipients: { id: string; role: string }[], n: NotificationInput) {
+  async send(tenantId: string, recipients: NotificationRecipient[], n: NotificationInput) {
     if (!recipients.length) return;
     await this.prisma.notification.createMany({
       data: recipients.map((u) => ({
@@ -50,27 +69,55 @@ export class NotificationsService {
         link: n.link?.replace('{area}', u.role === 'ADMIN' ? 'admin' : 'portal'),
       })),
     });
+
+    if (PROJECT_EMAIL_ALERT_TYPES.has(n.type)) {
+      const tenant = await this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { name: true, nameEn: true },
+      });
+      const tenantName = tenant?.name ?? 'City+';
+      const tenantNameEn = tenant?.nameEn ?? null;
+      const alertType = n.type as ProjectAlertType;
+
+      for (const u of recipients) {
+        if (!u.email) continue;
+        const resolvedLink = n.link?.replace('{area}', u.role === 'ADMIN' ? 'admin' : 'portal') ?? null;
+        await this.mail.sendProjectAlert({
+          tenantId,
+          type: alertType,
+          email: u.email,
+          recipientName: u.name,
+          tenantName,
+          tenantNameEn,
+          title: n.title,
+          titleEn: n.titleEn,
+          body: n.body ?? null,
+          bodyEn: n.bodyEn ?? null,
+          link: resolvedLink,
+        });
+      }
+    }
   }
 
-  list(userId: string, unreadOnly: boolean) {
+  list(tenantId: string, userId: string, unreadOnly: boolean) {
     return this.prisma.notification.findMany({
-      where: { userId, ...(unreadOnly ? { readAt: null } : {}) },
+      where: { tenantId, userId, ...(unreadOnly ? { readAt: null } : {}) },
       orderBy: { createdAt: 'desc' },
       take: 30,
     });
   }
 
-  async unreadCount(userId: string) {
-    return { count: await this.prisma.notification.count({ where: { userId, readAt: null } }) };
+  async unreadCount(tenantId: string, userId: string) {
+    return { count: await this.prisma.notification.count({ where: { tenantId, userId, readAt: null } }) };
   }
 
-  async markRead(userId: string, id: string) {
-    await this.prisma.notification.updateMany({ where: { id, userId, readAt: null }, data: { readAt: new Date() } });
+  async markRead(tenantId: string, userId: string, id: string) {
+    await this.prisma.notification.updateMany({ where: { id, tenantId, userId, readAt: null }, data: { readAt: new Date() } });
     return { ok: true };
   }
 
-  async markAllRead(userId: string) {
-    await this.prisma.notification.updateMany({ where: { userId, readAt: null }, data: { readAt: new Date() } });
+  async markAllRead(tenantId: string, userId: string) {
+    await this.prisma.notification.updateMany({ where: { tenantId, userId, readAt: null }, data: { readAt: new Date() } });
     return { ok: true };
   }
 }

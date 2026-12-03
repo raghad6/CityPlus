@@ -1,4 +1,10 @@
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEnum, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { ReportStatus } from '@prisma/client';
+
+export class ReportsQueryDto {
+  @IsOptional() @ValidateIf((_, v) => v !== '') @IsEnum(ReportStatus) status?: ReportStatus;
+  @IsOptional() @IsString() projectId?: string;
+}
 
 export class ApproveReportDto {
   @IsOptional() @IsString() @MaxLength(2000) note?: string;

@@ -2,10 +2,12 @@ import {
   BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, UploadedFile, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import { AuthUser, CurrentUser, Roles, TenantId } from '../common/decorators';
-import { BulkDeleteDto, ProjectDto, UpdateProjectDto } from './projects.dto';
-import { ProjectQuery, ProjectsService } from './projects.service';
+import { authThrottleLimit } from '../common/security-config';
+import { BulkDeleteDto, ProjectDto, ProjectQueryDto, UpdateProjectDto } from './projects.dto';
+import { ProjectsService } from './projects.service';
 import { ProjectsExcelService } from './projects-excel.service';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -15,12 +17,14 @@ export class ProjectsController {
   constructor(private projects: ProjectsService, private excel: ProjectsExcelService) {}
 
   @Get()
-  list(@CurrentUser() user: AuthUser, @TenantId() _t: string, @Query() q: ProjectQuery) {
+  @Roles('ADMIN', 'STAFF')
+  list(@CurrentUser() user: AuthUser, @TenantId() _t: string, @Query() q: ProjectQueryDto) {
     return this.projects.list(user, q);
   }
 
   @Get('export')
-  async export(@CurrentUser() user: AuthUser, @TenantId() _t: string, @Query() q: ProjectQuery, @Res() res: Response) {
+  @Roles('ADMIN')
+  async export(@CurrentUser() user: AuthUser, @TenantId() _t: string, @Query() q: ProjectQueryDto, @Res() res: Response) {
     const buf = await this.excel.exportXlsx(user, q);
     res.setHeader('Content-Type', XLSX);
     res.setHeader('Content-Disposition', `attachment; filename="projects-${new Date().toISOString().slice(0, 10)}.xlsx"`);
@@ -38,13 +42,19 @@ export class ProjectsController {
 
   @Post('import')
   @Roles('ADMIN')
+  @Throttle({ default: { limit: authThrottleLimit(10), ttl: 60_000 } })
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
-  import(@CurrentUser() user: AuthUser, @UploadedFile() file?: Express.Multer.File) {
+  import(@CurrentUser() user: AuthUser, @TenantId() tenantId: string, @UploadedFile() file?: Express.Multer.File) {
     if (!file) throw new BadRequestException({ code: 'NO_FILE' });
-    return this.excel.importXlsx(user, file.buffer);
+    const hasXlsxExt = /\.xlsx$/i.test(file.originalname ?? '');
+    if (file.mimetype !== XLSX && !hasXlsxExt) {
+      throw new BadRequestException({ code: 'INVALID_FILE_TYPE' });
+    }
+    return this.excel.importXlsx(user, tenantId, file.buffer);
   }
 
   @Get(':id')
+  @Roles('ADMIN', 'STAFF')
   get(@CurrentUser() user: AuthUser, @TenantId() _t: string, @Param('id') id: string) {
     return this.projects.get(user, id);
   }

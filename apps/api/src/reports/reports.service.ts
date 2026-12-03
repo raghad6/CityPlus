@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -31,7 +31,7 @@ export class ReportsService {
     if (dto.status && REASON_REQUIRED_STATUSES.includes(dto.status) && !dto.nonExecutionReasons?.trim()) missing.push('nonExecutionReasons');
     if (missing.length) throw new BadRequestException({ code: 'REQUIRED_FIELDS', fields: missing });
 
-    const pending = await this.prisma.report.findFirst({ where: { projectId, authorId: user.id, status: 'PENDING' } });
+    const pending = await this.prisma.report.findFirst({ where: { tenantId, projectId, authorId: user.id, status: 'PENDING' } });
     if (pending) throw new ConflictException({ code: 'REPORT_PENDING' });
 
     const payload: Record<string, unknown> = {};
@@ -50,11 +50,11 @@ export class ReportsService {
           reviewedAt: autoApprove ? new Date() : null,
         },
       });
-      if (autoApprove) await tx.project.update({ where: { id: projectId }, data: payload as any });
+      if (autoApprove) await tx.project.update({ where: { id: projectId, tenantId }, data: payload as any });
       return r;
     });
     await this.audit.log(user, 'report.submit', 'Report', report.id, project.componentName);
-    if (autoApprove) this.events.scanSoon();
+    if (autoApprove) await this.events.scanProject(tenantId, projectId);
     return report;
   }
 
@@ -91,40 +91,70 @@ export class ReportsService {
   }
 
   async approve(user: AuthUser, id: string, note?: string) {
-    const report = await this.pending(user.tenantId!, id);
-    await this.prisma.$transaction([
-      this.prisma.project.update({ where: { id: report.projectId }, data: report.payload as any }),
-      this.prisma.report.update({
-        where: { id }, data: { status: 'APPROVED', reviewerId: user.id, reviewedAt: new Date(), reviewNote: note },
-      }),
-    ]);
-    await this.audit.log(user, 'report.approve', 'Report', id, report.project.componentName);
-    this.events.scanSoon();
+    const tenantId = user.tenantId!;
+    const { projectName, projectId } = await this.prisma.$transaction(async (tx) => {
+      const report = await tx.report.findFirst({
+        where: { id, tenantId },
+        include: { project: { select: { componentName: true } } },
+      });
+      if (!report) throw new NotFoundException();
+      if (report.status !== 'PENDING') throw new ConflictException({ code: 'ALREADY_REVIEWED' });
+
+      const updated = await tx.report.updateMany({
+        where: { id, tenantId, status: 'PENDING' },
+        data: { status: 'APPROVED', reviewerId: user.id, reviewedAt: new Date(), reviewNote: note },
+      });
+      if (updated.count === 0) throw new ConflictException({ code: 'ALREADY_REVIEWED' });
+
+      await tx.project.updateMany({
+        where: { id: report.projectId, tenantId },
+        data: report.payload as any,
+      });
+      return { projectName: report.project.componentName, projectId: report.projectId };
+    });
+    await this.audit.log(user, 'report.approve', 'Report', id, projectName);
+    await this.events.scanProject(tenantId, projectId);
     return { ok: true };
   }
 
   async reject(user: AuthUser, id: string, note: string) {
-    const report = await this.pending(user.tenantId!, id);
-    await this.prisma.report.update({
-      where: { id }, data: { status: 'REJECTED', reviewerId: user.id, reviewedAt: new Date(), reviewNote: note },
+    const tenantId = user.tenantId!;
+    const projectName = await this.prisma.$transaction(async (tx) => {
+      const report = await tx.report.findFirst({
+        where: { id, tenantId },
+        include: { project: { select: { componentName: true } } },
+      });
+      if (!report) throw new NotFoundException();
+      if (report.status !== 'PENDING') throw new ConflictException({ code: 'ALREADY_REVIEWED' });
+
+      const updated = await tx.report.updateMany({
+        where: { id, tenantId, status: 'PENDING' },
+        data: { status: 'REJECTED', reviewerId: user.id, reviewedAt: new Date(), reviewNote: note },
+      });
+      if (updated.count === 0) throw new ConflictException({ code: 'ALREADY_REVIEWED' });
+      return report.project.componentName;
     });
-    await this.audit.log(user, 'report.reject', 'Report', id, report.project.componentName);
+    await this.audit.log(user, 'report.reject', 'Report', id, projectName);
     return { ok: true };
   }
 
-  /** Staff can withdraw their own pending report; admins can withdraw any. */
+  /** Staff can withdraw their own pending report; admins can withdraw any pending report in their tenant. */
   async withdraw(user: AuthUser, id: string) {
-    const report = await this.pending(user.tenantId!, id);
-    if (report.authorId !== user.id && user.role !== 'ADMIN') throw new ForbiddenException();
-    await this.prisma.report.delete({ where: { id } });
-    await this.audit.log(user, 'report.withdraw', 'Report', id, report.project.componentName);
-    return { ok: true };
-  }
-
-  private async pending(tenantId: string, id: string) {
-    const report = await this.prisma.report.findFirst({ where: { id, tenantId }, include: { project: { select: { componentName: true } } } });
+    const tenantId = user.tenantId!;
+    const ownerFilter = user.role === 'STAFF' ? { authorId: user.id } : {};
+    const report = await this.prisma.report.findFirst({
+      where: { id, tenantId, ...ownerFilter },
+      include: { project: { select: { componentName: true } } },
+    });
     if (!report) throw new NotFoundException();
     if (report.status !== 'PENDING') throw new ConflictException({ code: 'ALREADY_REVIEWED' });
-    return report;
+
+    const deleted = await this.prisma.report.deleteMany({
+      where: { id, tenantId, status: 'PENDING', ...ownerFilter },
+    });
+    if (deleted.count === 0) throw new ConflictException({ code: 'ALREADY_REVIEWED' });
+
+    await this.audit.log(user, 'report.withdraw', 'Report', id, report.project.componentName);
+    return { ok: true };
   }
 }

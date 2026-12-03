@@ -9,8 +9,9 @@ export class DepartmentsController {
   constructor(private departments: DepartmentsService) {}
 
   @Get()
-  list(@TenantId() tenantId: string) {
-    return this.departments.list(tenantId);
+  @Roles('ADMIN', 'STAFF')
+  list(@CurrentUser() user: AuthUser, @TenantId() tenantId: string) {
+    return this.departments.list(tenantId, user.role === 'ADMIN');
   }
 
   @Post()

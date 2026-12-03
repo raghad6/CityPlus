@@ -3,10 +3,12 @@ import { Prisma, Project, SummaryKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { MailService } from '../mail/mail.service';
 import { AuthUser } from '../common/decorators';
-import { num, plain } from '../common/util';
+import { num } from '../common/util';
 import { addDays, localMidnight } from '../common/time';
 import { CLOSED_STATUSES } from '../projects/project-rules';
+import { summaryWorkbook } from './summaries-excel';
 
 type ProjectWithDept = Project & { department: { name: string; nameEn: string | null } | null };
 
@@ -30,7 +32,12 @@ const inRange = (d: Date | null, from: Date, to: Date) => !!d && d >= from && d 
 /** Weekly, monthly and on-demand performance reports for a municipality. */
 @Injectable()
 export class SummariesService {
-  constructor(private prisma: PrismaService, private audit: AuditService, private notifications: NotificationsService) {}
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+    private notifications: NotificationsService,
+    private mail: MailService,
+  ) {}
 
   async list(tenantId: string) {
     const items = await this.prisma.summaryReport.findMany({ where: { tenantId }, orderBy: { createdAt: 'desc' }, take: 100 });
@@ -45,8 +52,9 @@ export class SummariesService {
   }
 
   async remove(user: AuthUser, id: string) {
-    await this.get(user.tenantId!, id);
-    await this.prisma.summaryReport.delete({ where: { id } });
+    const tenantId = user.tenantId!;
+    await this.get(tenantId, id);
+    await this.prisma.summaryReport.delete({ where: { id, tenantId } });
     await this.audit.log(user, 'summary.delete', 'SummaryReport', id);
     return { ok: true };
   }
@@ -83,6 +91,77 @@ export class SummariesService {
   /** True when a scheduled report for this period already exists (so restarts don't duplicate it). */
   async exists(tenantId: string, kind: SummaryKind, start: Date) {
     return !!(await this.prisma.summaryReport.findFirst({ where: { tenantId, kind, periodStart: start }, select: { id: true } }));
+  }
+
+  /**
+   * Sends a tenant-scoped summary report via email with its `.xlsx` workbook attached.
+   * Uses `tenant.reportRecipientEmails` if configured, otherwise falls back to active tenant ADMIN users.
+   */
+  async sendSummaryEmail(tenantId: string, summaryId: string, actor?: AuthUser) {
+    const summary = await this.get(tenantId, summaryId);
+    const tenant = await this.prisma.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+      select: {
+        id: true,
+        name: true,
+        nameEn: true,
+        reportRecipientEmails: true,
+        reportEmailEnabled: true,
+      },
+    });
+
+    const configured = (tenant.reportRecipientEmails ?? [])
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+
+    const recipients =
+      configured.length > 0
+        ? [...new Set(configured)]
+        : [
+            ...new Set(
+              (await this.notifications.admins(tenantId))
+                .map((u) => u.email.trim().toLowerCase())
+                .filter(Boolean),
+            ),
+          ];
+
+    const data = summary.data as unknown as SummaryData;
+    const xlsxBuffer = await summaryWorkbook(data);
+    const filename = `cityplus-${summary.kind.toLowerCase()}-report-${summary.periodStart.toISOString().slice(0, 10)}.xlsx`;
+
+    let sent = 0;
+    let failed = 0;
+
+    for (const email of recipients) {
+      const res = await this.mail.sendSummaryReport({
+        tenantId,
+        kind: summary.kind,
+        email,
+        tenantName: tenant.name,
+        tenantNameEn: tenant.nameEn,
+        summaryId: summary.id,
+        data,
+        attachment: {
+          filename,
+          content: xlsxBuffer,
+          contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        },
+      });
+      if (res.status === 'SENT') sent += 1;
+      else if (res.status === 'FAILED') failed += 1;
+    }
+
+    if (actor) {
+      await this.audit.log(
+        actor,
+        'summary.send',
+        'SummaryReport',
+        summary.id,
+        `${summary.kind} → ${recipients.length} recipient(s)`,
+      );
+    }
+
+    return { ok: true, recipients, sent, failed };
   }
 
   async build(tenantId: string, start: Date, end: Date) {

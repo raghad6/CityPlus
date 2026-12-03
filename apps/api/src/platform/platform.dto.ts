@@ -1,5 +1,6 @@
 import { IsBoolean, IsEmail, IsEnum, IsInt, IsOptional, IsString, Matches, Max, Min, MinLength } from 'class-validator';
 import { Plan, TenantStatus } from '@prisma/client';
+import { IsStrongPassword } from '../common/password.validator';
 
 export class CreateTenantDto {
   @IsString() @MinLength(2) name: string;
@@ -13,7 +14,7 @@ export class CreateTenantDto {
   // First municipality admin
   @IsString() @MinLength(2) adminName: string;
   @IsEmail() adminEmail: string;
-  @IsString() @MinLength(8) adminPassword: string;
+  @IsStrongPassword() adminPassword: string;
 }
 
 export class UpdateTenantDto {

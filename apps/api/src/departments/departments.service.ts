@@ -9,11 +9,11 @@ import { DepartmentDto } from './departments.dto';
 export class DepartmentsService {
   constructor(private prisma: PrismaService, private audit: AuditService) {}
 
-  list(tenantId: string) {
+  list(tenantId: string, includeCounts = true) {
     return this.prisma.department.findMany({
       where: { tenantId },
       orderBy: { name: 'asc' },
-      include: { _count: { select: { users: true, primaryProjects: true } } },
+      ...(includeCounts ? { include: { _count: { select: { users: true, primaryProjects: true } } } } : {}),
     });
   }
 
@@ -27,14 +27,14 @@ export class DepartmentsService {
   async update(user: AuthUser, tenantId: string, id: string, dto: DepartmentDto) {
     await this.ensure(tenantId, id);
     await this.ensureUniqueName(tenantId, dto.name, id);
-    const d = await this.prisma.department.update({ where: { id }, data: dto });
+    const d = await this.prisma.department.update({ where: { id, tenantId }, data: dto });
     await this.audit.log(user, 'department.update', 'Department', id, d.name);
     return d;
   }
 
   async remove(user: AuthUser, tenantId: string, id: string) {
     const d = await this.ensure(tenantId, id);
-    await this.prisma.department.delete({ where: { id } });
+    await this.prisma.department.delete({ where: { id, tenantId } });
     await this.audit.log(user, 'department.delete', 'Department', id, d.name);
     return { ok: true };
   }

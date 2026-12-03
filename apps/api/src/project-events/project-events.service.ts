@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -11,14 +11,15 @@ const RECENT_MS = 7 * 86400_000;
 /**
  * Background jobs:
  * - every 5 minutes: announce projects that started, reached their end date, or were completed
- *   (each event is announced once);
- * - Sunday 07:00: last week's report; the 1st of the month 07:00: last month's report.
+ *   (each event is announced once, in-app + email);
+ * - Sunday 07:00: last week's report; the 1st of the month 07:00: last month's report (in-app + email when enabled).
  * Times use APP_TZ (default Asia/Hebron).
  */
 @Injectable()
-export class ProjectEventsService {
+export class ProjectEventsService implements OnModuleDestroy {
   private log = new Logger(ProjectEventsService.name);
   private scanning = false;
+  private pendingTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private prisma: PrismaService,
@@ -26,12 +27,19 @@ export class ProjectEventsService {
     private summaries: SummariesService,
   ) {}
 
+  onModuleDestroy() {
+    if (this.pendingTimer) {
+      clearTimeout(this.pendingTimer);
+      this.pendingTimer = null;
+    }
+  }
+
   @Cron(CronExpression.EVERY_5_MINUTES)
   async scheduledScan() {
     await this.scanAll();
   }
 
-  /** Runs the event check now (also called right after a project changes). Never throws. */
+  /** Runs the event check now across all active tenants. Never throws. */
   async scanAll() {
     if (this.scanning) return;
     this.scanning = true;
@@ -45,21 +53,44 @@ export class ProjectEventsService {
     }
   }
 
-  /** Fire-and-forget version for request handlers. */
+  /** Fire-and-forget version for bulk request handlers (e.g. Excel import). */
   scanSoon() {
-    setTimeout(() => void this.scanAll(), 500);
+    if (this.pendingTimer) clearTimeout(this.pendingTimer);
+    this.pendingTimer = setTimeout(() => {
+      this.pendingTimer = null;
+      void this.scanAll();
+    }, 500);
   }
 
-  private async scanTenant(tenantId: string) {
+  /** Evaluates lifecycle alerts for a single project immediately after a service mutation. Never throws. */
+  async scanProject(tenantId: string, projectId: string) {
+    try {
+      await this.scanTenant(tenantId, projectId);
+    } catch (e: any) {
+      this.log.error(`Project event scan failed for ${projectId}: ${e?.message}`);
+    }
+  }
+
+  async scanTenant(tenantId: string, projectId?: string) {
     const now = new Date();
     const recent = new Date(now.getTime() - RECENT_MS);
+    const idFilter = projectId ? { id: projectId } : {};
 
     // Started: start date reached, not yet announced for this start date.
     const starting = await this.prisma.project.findMany({
-      where: { tenantId, startDate: { gte: recent, lte: now } },
+      where: { tenantId, ...idFilter, startDate: { gte: recent, lte: now } },
       select: { id: true, componentName: true, startDate: true, startNotifiedAt: true, status: true },
     });
     for (const p of starting.filter((p) => !p.startNotifiedAt || p.startNotifiedAt < p.startDate!)) {
+      const claimed = await this.prisma.project.updateMany({
+        where: {
+          id: p.id,
+          tenantId,
+          OR: [{ startNotifiedAt: null }, { startNotifiedAt: { lt: p.startDate! } }],
+        },
+        data: { startNotifiedAt: now },
+      });
+      if (claimed.count !== 1) continue;
       if (p.status !== 'CANCELLED') {
         await this.notifications.send(tenantId, await this.notifications.projectRecipients(tenantId, p.id), {
           type: 'PROJECT_STARTED',
@@ -70,15 +101,23 @@ export class ProjectEventsService {
           link: `/{area}/projects/${p.id}`,
         });
       }
-      await this.prisma.project.update({ where: { id: p.id }, data: { startNotifiedAt: now } });
     }
 
     // End date reached: tell whether it finished on time or is now overdue.
     const ending = await this.prisma.project.findMany({
-      where: { tenantId, dueDate: { gte: recent, lte: now } },
+      where: { tenantId, ...idFilter, dueDate: { gte: recent, lte: now } },
       select: { id: true, componentName: true, dueDate: true, dueNotifiedAt: true, status: true, completionPercent: true },
     });
     for (const p of ending.filter((p) => !p.dueNotifiedAt || p.dueNotifiedAt < p.dueDate!)) {
+      const claimed = await this.prisma.project.updateMany({
+        where: {
+          id: p.id,
+          tenantId,
+          OR: [{ dueNotifiedAt: null }, { dueNotifiedAt: { lt: p.dueDate! } }],
+        },
+        data: { dueNotifiedAt: now },
+      });
+      if (claimed.count !== 1) continue;
       if (p.status !== 'CANCELLED') {
         const done = p.status === 'COMPLETED';
         await this.notifications.send(tenantId, await this.notifications.projectRecipients(tenantId, p.id), {
@@ -90,17 +129,20 @@ export class ProjectEventsService {
           link: `/{area}/projects/${p.id}`,
         });
       }
-      await this.prisma.project.update({ where: { id: p.id }, data: { dueNotifiedAt: now } });
     }
 
+    // Completed: status is COMPLETED and completedAt has not yet been recorded.
     const completed = await this.prisma.project.findMany({
-      where: { tenantId, status: 'COMPLETED', completedAt: null },
+      where: { tenantId, ...idFilter, status: 'COMPLETED', completedAt: null },
       select: { id: true, componentName: true, updatedAt: true, dueDate: true },
     });
     for (const p of completed) {
       const fresh = p.updatedAt >= recent;
-      await this.prisma.project.update({ where: { id: p.id }, data: { completedAt: fresh ? now : p.updatedAt } });
-      if (!fresh) continue;
+      const claimed = await this.prisma.project.updateMany({
+        where: { id: p.id, tenantId, status: 'COMPLETED', completedAt: null },
+        data: { completedAt: fresh ? now : p.updatedAt },
+      });
+      if (claimed.count !== 1 || !fresh) continue;
       await this.notifications.send(tenantId, await this.notifications.projectRecipients(tenantId, p.id), {
         type: 'PROJECT_COMPLETED',
         title: `اكتمل المشروع: ${p.componentName}`,
@@ -112,7 +154,10 @@ export class ProjectEventsService {
     }
 
     // Reopened: forget the completion so a later completion is announced again.
-    await this.prisma.project.updateMany({ where: { tenantId, status: { not: 'COMPLETED' }, completedAt: { not: null } }, data: { completedAt: null } });
+    await this.prisma.project.updateMany({
+      where: { tenantId, ...idFilter, status: { not: 'COMPLETED' }, completedAt: { not: null } },
+      data: { completedAt: null },
+    });
   }
 
   /** Sunday 07:00: the 7 days before today. */
@@ -130,11 +175,17 @@ export class ProjectEventsService {
   }
 
   private async periodReports(kind: 'WEEKLY' | 'MONTHLY', start: Date, end: Date) {
-    const tenants = await this.prisma.tenant.findMany({ where: { status: 'ACTIVE' }, select: { id: true } });
+    const tenants = await this.prisma.tenant.findMany({
+      where: { status: 'ACTIVE' },
+      select: { id: true, reportEmailEnabled: true },
+    });
     for (const t of tenants) {
       try {
         if (await this.summaries.exists(t.id, kind, start)) continue;
-        await this.summaries.generate(t.id, kind, start, end);
+        const report = await this.summaries.generate(t.id, kind, start, end);
+        if (t.reportEmailEnabled) {
+          await this.summaries.sendSummaryEmail(t.id, report.id);
+        }
       } catch (e: any) {
         this.log.error(`${kind} report for tenant ${t.id} failed: ${e?.message}`);
       }

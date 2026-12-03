@@ -1,9 +1,17 @@
-import { IsArray, IsEmail, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsArray, IsEmail, IsEnum, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
+import { UserStatus } from '@prisma/client';
+import { IsStrongPassword } from '../common/password.validator';
+
+export class UsersQueryDto {
+  @IsOptional() @IsString() q?: string;
+  @IsOptional() @IsEnum(UserStatus) status?: UserStatus;
+  @IsOptional() @IsString() departmentId?: string;
+}
 
 export class CreateUserDto {
   @IsString() @MinLength(2) name: string;
   @IsEmail() email: string;
-  @IsString() @MinLength(8) password: string;
+  @IsStrongPassword() password: string;
   @IsOptional() @IsIn(['ADMIN', 'STAFF']) role?: 'ADMIN' | 'STAFF';
   @IsOptional() @IsString() departmentId?: string;
   @IsOptional() @IsString() phone?: string;
@@ -24,5 +32,5 @@ export class AssignProjectsDto {
 }
 
 export class ResetPasswordDto {
-  @IsString() @MinLength(8) password: string;
+  @IsStrongPassword() password: string;
 }

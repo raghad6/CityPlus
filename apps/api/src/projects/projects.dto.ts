@@ -1,9 +1,23 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayNotEmpty, IsArray, IsDateString, IsEnum, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf,
+  ArrayMaxSize, ArrayNotEmpty, IsArray, IsDateString, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf,
 } from 'class-validator';
 import { AchievementLevel, ProjectStatus } from '@prisma/client';
+
+const PROJECT_STATUS_LIST_REGEX =
+  /^(NOT_STARTED|IN_PROGRESS|PARTIAL|COMPLETED|POSTPONED|STOPPED|CANCELLED)(,(NOT_STARTED|IN_PROGRESS|PARTIAL|COMPLETED|POSTPONED|STOPPED|CANCELLED))*$/;
+
+export class ProjectQueryDto {
+  @IsOptional() @IsString() q?: string;
+  @IsOptional() @ValidateIf((_, v) => v !== '') @IsString() @Matches(PROJECT_STATUS_LIST_REGEX) status?: string;
+  @IsOptional() @IsString() departmentId?: string;
+  @IsOptional() @ValidateIf((_, v) => v !== '') @Type(() => Number) @IsInt() @Min(2000) @Max(2100) planYear?: number;
+  @IsOptional() @ValidateIf((_, v) => v !== '') @IsIn(['overdue', 'soon']) due?: 'overdue' | 'soon';
+  @IsOptional() @ValidateIf((_, v) => v !== '') @IsIn(['updated', 'name', 'due', 'progress', 'cost']) sort?: 'updated' | 'name' | 'due' | 'progress' | 'cost';
+  @IsOptional() @ValidateIf((_, v) => v !== '') @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @IsOptional() @ValidateIf((_, v) => v !== '') @Type(() => Number) @IsInt() @Min(1) @Max(200) pageSize?: number;
+}
 
 /** Fields staff may update through a progress report (steps 2–4). */
 export class ProgressFieldsDto {

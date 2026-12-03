@@ -1,16 +1,19 @@
 import 'reflect-metadata';
 import { HttpAdapterHost, NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { PrismaExceptionFilter } from './common/prisma-exception.filter';
+import { resolveCorsOrigin, resolveTrustProxy } from './common/security-config';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.set('trust proxy', resolveTrustProxy());
   app.use(helmet());
   app.use(cookieParser());
-  app.enableCors({ origin: process.env.WEB_ORIGIN?.split(',') ?? true, credentials: true });
+  app.enableCors({ origin: resolveCorsOrigin(), credentials: true });
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, transform: true, transformOptions: { enableImplicitConversion: true } }),
   );

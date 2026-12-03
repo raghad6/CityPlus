@@ -4,20 +4,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../common/decorators';
 import { plain } from '../common/util';
-import { ProjectDto, UpdateProjectDto } from './projects.dto';
+import { ProjectDto, ProjectQueryDto, UpdateProjectDto } from './projects.dto';
 import { CLOSED_STATUSES, visibleProjects } from './project-rules';
 import { ProjectEventsService } from '../project-events/project-events.service';
 
-export interface ProjectQuery {
-  q?: string;
-  status?: string;
-  departmentId?: string;
-  planYear?: number;
-  due?: 'overdue' | 'soon';
-  sort?: 'updated' | 'name' | 'due' | 'progress' | 'cost';
-  page?: number;
-  pageSize?: number;
-}
+export type ProjectQuery = ProjectQueryDto;
 
 /** Relations loaded with every project in lists and exports. */
 export const listInclude = {
@@ -71,20 +62,48 @@ export class ProjectsService {
       : q.sort === 'progress' ? [{ completionPercent: 'desc' }]
       : q.sort === 'cost' ? [{ totalCostK: { sort: 'desc', nulls: 'last' } }]
       : [{ updatedAt: 'desc' }];
+    const include =
+      user.role === 'STAFF'
+        ? {
+            ...listInclude,
+            _count: { select: { reports: { where: { status: 'PENDING' as const, authorId: user.id } }, assignments: true } },
+          }
+        : listInclude;
     const [items, total] = await Promise.all([
-      this.prisma.project.findMany({ where, include: listInclude, orderBy, skip, take }),
+      this.prisma.project.findMany({ where, include, orderBy, skip, take }),
       this.prisma.project.count({ where }),
     ]);
     return plain({ items, total, page: Math.floor(skip / take) + 1, pageSize: take });
   }
 
   async get(user: AuthUser, id: string) {
+    const isStaff = user.role === 'STAFF';
+    const tenantId = user.tenantId!;
     const project = await this.prisma.project.findFirst({
       where: { ...visibleProjects(user), id },
       include: {
-        ...listInclude,
-        assignments: { select: { user: { select: { id: true, name: true, email: true, department: { select: { name: true, nameEn: true } } } } } },
+        department: listInclude.department,
+        departments: listInclude.departments,
+        _count: {
+          select: {
+            reports: { where: isStaff ? { status: 'PENDING', authorId: user.id } : { status: 'PENDING' } },
+            assignments: true,
+          },
+        },
+        assignments: {
+          select: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                ...(isStaff ? {} : { email: true }),
+                department: { select: { name: true, nameEn: true } },
+              },
+            },
+          },
+        },
         reports: {
+          where: { tenantId, ...(isStaff ? { authorId: user.id } : {}) },
           orderBy: { createdAt: 'desc' },
           take: 20,
           include: { author: { select: { id: true, name: true } }, reviewer: { select: { id: true, name: true } } },
@@ -133,7 +152,7 @@ export class ProjectsService {
       },
     });
     await this.audit.log(user, 'project.create', 'Project', project.id, project.componentName);
-    this.events.scanSoon();
+    await this.events.scanProject(tenantId, project.id);
     return this.get(user, project.id);
   }
 
@@ -145,7 +164,7 @@ export class ProjectsService {
     const { data, departmentId } = this.data(dto);
     await this.prisma.$transaction(async (tx) => {
       await tx.project.update({
-        where: { id },
+        where: { id, tenantId },
         data: {
           ...(data as any),
           ...(departmentId !== undefined
@@ -156,34 +175,36 @@ export class ProjectsService {
       if (dto.extraDepartmentIds) {
         const primary = departmentId !== undefined ? departmentId : existing.departmentId;
         const extra = [...new Set(dto.extraDepartmentIds)].filter((d) => d !== primary);
-        await tx.projectDepartment.deleteMany({ where: { projectId: id } });
+        await tx.projectDepartment.deleteMany({ where: { projectId: id, project: { tenantId } } });
         await tx.projectDepartment.createMany({ data: extra.map((departmentId) => ({ projectId: id, departmentId })) });
       }
       if (dto.assigneeIds) {
-        await tx.projectAssignment.deleteMany({ where: { projectId: id } });
+        await tx.projectAssignment.deleteMany({ where: { projectId: id, project: { tenantId } } });
         await tx.projectAssignment.createMany({ data: [...new Set(dto.assigneeIds)].map((userId) => ({ projectId: id, userId })) });
       }
     });
     await this.audit.log(user, 'project.update', 'Project', id, dto.componentName ?? existing.componentName);
-    this.events.scanSoon();
+    await this.events.scanProject(tenantId, id);
     return this.get(user, id);
   }
 
   async remove(user: AuthUser, id: string) {
-    const existing = await this.prisma.project.findFirst({ where: { id, tenantId: user.tenantId! } });
+    const tenantId = user.tenantId!;
+    const existing = await this.prisma.project.findFirst({ where: { id, tenantId } });
     if (!existing) throw new NotFoundException();
-    await this.prisma.project.delete({ where: { id } });
+    await this.prisma.project.delete({ where: { id, tenantId } });
     await this.audit.log(user, 'project.delete', 'Project', id, existing.componentName);
     return { ok: true };
   }
 
   /** Delete several projects; ids from another municipality are ignored. */
   async removeMany(user: AuthUser, ids: string[]) {
+    const tenantId = user.tenantId!;
     const found = await this.prisma.project.findMany({
-      where: { id: { in: ids }, tenantId: user.tenantId! },
+      where: { id: { in: ids }, tenantId },
       select: { id: true, componentName: true },
     });
-    await this.prisma.project.deleteMany({ where: { id: { in: found.map((p) => p.id) } } });
+    await this.prisma.project.deleteMany({ where: { id: { in: found.map((p) => p.id) }, tenantId } });
     for (const p of found) await this.audit.log(user, 'project.delete', 'Project', p.id, p.componentName);
     return { deleted: found.length };
   }

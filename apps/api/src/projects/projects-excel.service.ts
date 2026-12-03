@@ -64,8 +64,7 @@ export class ProjectsExcelService {
    * Import projects from any Excel sheet. The header row is found automatically (any sheet, first 15 rows) and
    * columns are matched to project fields by name; columns that match nothing are ignored.
    */
-  async importXlsx(user: AuthUser, buffer: Buffer) {
-    const tenantId = user.tenantId!;
+  async importXlsx(user: AuthUser, tenantId: string, buffer: Buffer) {
     const tenant = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
     const wb = new ExcelJS.Workbook();
     try {
@@ -182,7 +181,7 @@ export class ProjectsExcelService {
           const extraChanged = newExtra.length > 0 && !sameSet(newExtra, match.extraIds);
           if (!Object.keys(changes).length && !extraChanged) { unchanged++; continue; }
           await this.prisma.project.update({
-            where: { id: match.id },
+            where: { id: match.id, tenantId },
             data: {
               ...changes,
               ...(extraChanged && { departments: { deleteMany: {}, create: newExtra.map((departmentId) => ({ departmentId })) } }),
