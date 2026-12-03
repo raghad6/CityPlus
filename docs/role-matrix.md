@@ -29,7 +29,7 @@ Implemented in `apps/api/src/common/password.validator.ts`: minimum **12** chara
 
 ---
 
-## Complete Role × Endpoint Matrix (60 Routes across 13 Controllers)
+## Complete Role × Endpoint Matrix (63 Routes across 13 Controllers)
 
 Legend:
 - **Unauth:** Request with no valid JWT (or disabled user / suspended municipality).
@@ -73,30 +73,33 @@ Legend:
 | 31 | `GET /projects` | `ProjectsController` | `@Roles('ADMIN', 'STAFF')`, `@TenantId()` | 401 | 403 | **200** (all tenant) | **200** (assigned only) | Own tenant only | Validated `ProjectQueryDto`; staff pending count scoped to own reports |
 | 32 | `GET /projects/export` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** (xlsx) | 403 | Own tenant only | Admin-only Excel export |
 | 33 | `GET /projects/import/template` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** (xlsx) | 403 | Own tenant only | Excel import template |
-| 34 | `POST /projects/import` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()`, `@Throttle(10/60s)` | 401 | 403 | **201** | 403 | Own tenant only | Explicit `@TenantId()`, `.xlsx` type check, `tenantId` on updates |
-| 35 | `GET /projects/:id` | `ProjectsController` | `@Roles('ADMIN', 'STAFF')`, `@TenantId()` | 401 | 403 | **200** | **200** (assigned) / **404** (unassigned) | **404** | For `STAFF`: `reports` scoped to `authorId = user.id` and co-assignee `email` omitted |
-| 36 | `POST /projects` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **201** | 403 | 400 on foreign refs | Validates department & assignee IDs belong to `tenantId` |
-| 37 | `PATCH /projects/:id` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Scoped by `{ id, tenantId }` including join-table deletes |
-| 38 | `POST /projects/bulk-delete` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **201** | 403 | `{ deleted: 0 }` | Foreign IDs ignored; `deleteMany` includes `tenantId` |
-| 39 | `DELETE /projects/:id` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Scoped by `{ id, tenantId }` |
-| 40 | `POST /projects/:projectId/reports` | `ReportsController` | `@Roles('ADMIN', 'STAFF')`, `@TenantId()` | 401 | 403 | **201** (auto-approved) | **201** (assigned) / **404** (unassigned) | **404** | Pending check & project update both include `tenantId` |
-| 41 | `GET /reports` | `ReportsController` | `@Roles('ADMIN', 'STAFF')`, `@TenantId()` | 401 | 403 | **200** (all tenant) | **200** (own reports) | Own tenant only | Validated `ReportsQueryDto` |
-| 42 | `GET /reports/:id` | `ReportsController` | `@Roles('ADMIN', 'STAFF')`, `@TenantId()` | 401 | 403 | **200** | **200** (own) / **404** (other's) | **404** | Scoped by `{ id, tenantId }` (+ `authorId` for `STAFF`) |
-| 43 | `POST /reports/:id/approve` | `ReportsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Atomic conditional `updateMany({ id, tenantId, status: 'PENDING' })` inside `$transaction` |
-| 44 | `POST /reports/:id/reject` | `ReportsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Atomic conditional `updateMany({ id, tenantId, status: 'PENDING' })` inside `$transaction` |
-| 45 | `DELETE /reports/:id` | `ReportsController` | `@Roles('ADMIN', 'STAFF')`, `@TenantId()` | 401 | 403 | **200** (pending) | **200** (own pending) / **404** (other's) | **404** | Ownership checked before status (no status oracle) |
-| 46 | `GET /settings` | `SettingsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | Own tenant only | Municipality configuration including `reportRecipientEmails` and `reportEmailEnabled` |
-| 47 | `PATCH /settings` | `SettingsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | Own tenant only | `logoUrl` (`http/https` max 500), `reportRecipientEmails` (`@IsEmail` array), `reportEmailEnabled` |
-| 48 | `GET /summaries` | `SummariesController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | Own tenant only | List summary snapshots |
-| 49 | `POST /summaries` | `SummariesController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **201** | 403 | Own tenant only | Generate custom summary |
-| 50 | `GET /summaries/:id` | `SummariesController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Get summary snapshot |
-| 51 | `GET /summaries/:id/export` | `SummariesController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** (xlsx) | 403 | **404** | Export summary Excel |
-| 52 | `POST /summaries/:id/send` | `SummariesController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Email summary report + `.xlsx` workbook to configured `reportRecipientEmails` (or active admins); returns `{ ok, recipients, sent, failed }` |
-| 53 | `DELETE /summaries/:id` | `SummariesController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Scoped by `{ id, tenantId }` |
-| 54 | `GET /users` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | Own tenant only | Validated `UsersQueryDto` |
-| 55 | `GET /users/:id` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Scoped by `{ id, tenantId }` |
-| 56 | `POST /users` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **201** | 403 | Foreign refs rejected/filtered | `@IsStrongPassword()` |
-| 57 | `PATCH /users/:id` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Scoped by `{ id, tenantId }` |
-| 58 | `PUT /users/:id/projects` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Foreign project IDs stripped; deleteMany uses `user: { tenantId }` |
-| 59 | `POST /users/:id/password` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()`, `@Throttle(10/60s)` | 401 | 403 | **201** | 403 | **404** | `@IsStrongPassword()`; update uses `{ id, tenantId }` |
-| 60 | `DELETE /users/:id` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Scoped by `{ id, tenantId }` |
+| 34 | `POST /projects/import` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()`, `@Throttle(10/60s)` | 401 | 403 | **201** | 403 | Own tenant only | Supports `?dryRun=true\|false`; strict row reconciliation (`created + updated + unchanged + skippedTotals + rejected === totalRows`), persists `ImportJob`, `.xlsx` type check |
+| 35 | `GET /projects/import/jobs` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | Own tenant only | Latest 20 `ImportJob` summary records for tenant |
+| 36 | `GET /projects/import/jobs/:id` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** / 404 | 403 | **404** | Full `ImportJob` details (matched/ignored columns, structured row issues) scoped by `{ id, tenantId }` |
+| 37 | `GET /projects/import/jobs/:id/report` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** (xlsx / json) | 403 | **404** | Downloadable validation report (`?format=xlsx` default 3-sheet RTL workbook or `?format=json` with `reconciliationPassed`) scoped by `{ id, tenantId }` |
+| 38 | `GET /projects/:id` | `ProjectsController` | `@Roles('ADMIN', 'STAFF')`, `@TenantId()` | 401 | 403 | **200** | **200** (assigned) / **404** (unassigned) | **404** | For `STAFF`: `reports` scoped to `authorId = user.id` and co-assignee `email` omitted |
+| 39 | `POST /projects` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **201** | 403 | 400 on foreign refs | Validates department & assignee IDs belong to `tenantId` |
+| 40 | `PATCH /projects/:id` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Scoped by `{ id, tenantId }` including join-table deletes |
+| 41 | `POST /projects/bulk-delete` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **201** | 403 | `{ deleted: 0 }` | Foreign IDs ignored; `deleteMany` includes `tenantId` |
+| 42 | `DELETE /projects/:id` | `ProjectsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Scoped by `{ id, tenantId }` |
+| 43 | `POST /projects/:projectId/reports` | `ReportsController` | `@Roles('ADMIN', 'STAFF')`, `@TenantId()` | 401 | 403 | **201** (auto-approved) | **201** (assigned) / **404** (unassigned) | **404** | Pending check & project update both include `tenantId` |
+| 44 | `GET /reports` | `ReportsController` | `@Roles('ADMIN', 'STAFF')`, `@TenantId()` | 401 | 403 | **200** (all tenant) | **200** (own reports) | Own tenant only | Validated `ReportsQueryDto` |
+| 45 | `GET /reports/:id` | `ReportsController` | `@Roles('ADMIN', 'STAFF')`, `@TenantId()` | 401 | 403 | **200** | **200** (own) / **404** (other's) | **404** | Scoped by `{ id, tenantId }` (+ `authorId` for `STAFF`) |
+| 46 | `POST /reports/:id/approve` | `ReportsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Atomic conditional `updateMany({ id, tenantId, status: 'PENDING' })` inside `$transaction` |
+| 47 | `POST /reports/:id/reject` | `ReportsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Atomic conditional `updateMany({ id, tenantId, status: 'PENDING' })` inside `$transaction` |
+| 48 | `DELETE /reports/:id` | `ReportsController` | `@Roles('ADMIN', 'STAFF')`, `@TenantId()` | 401 | 403 | **200** (pending) | **200** (own pending) / **404** (other's) | **404** | Ownership checked before status (no status oracle) |
+| 49 | `GET /settings` | `SettingsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | Own tenant only | Municipality configuration including `reportRecipientEmails` and `reportEmailEnabled` |
+| 50 | `PATCH /settings` | `SettingsController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | Own tenant only | `logoUrl` (`http/https` max 500), `reportRecipientEmails` (`@IsEmail` array), `reportEmailEnabled` |
+| 51 | `GET /summaries` | `SummariesController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | Own tenant only | List summary snapshots |
+| 52 | `POST /summaries` | `SummariesController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **201** | 403 | Own tenant only | Generate custom summary |
+| 53 | `GET /summaries/:id` | `SummariesController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Get summary snapshot |
+| 54 | `GET /summaries/:id/export` | `SummariesController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** (xlsx) | 403 | **404** | Export summary Excel |
+| 55 | `POST /summaries/:id/send` | `SummariesController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Email summary report + `.xlsx` workbook to configured `reportRecipientEmails` (or active admins); returns `{ ok, recipients, sent, failed }` |
+| 56 | `DELETE /summaries/:id` | `SummariesController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Scoped by `{ id, tenantId }` |
+| 57 | `GET /users` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | Own tenant only | Validated `UsersQueryDto` |
+| 58 | `GET /users/:id` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Scoped by `{ id, tenantId }` |
+| 59 | `POST /users` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **201** | 403 | Foreign refs rejected/filtered | `@IsStrongPassword()` |
+| 60 | `PATCH /users/:id` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Scoped by `{ id, tenantId }` |
+| 61 | `PUT /users/:id/projects` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Foreign project IDs stripped; deleteMany uses `user: { tenantId }` |
+| 62 | `POST /users/:id/password` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()`, `@Throttle(10/60s)` | 401 | 403 | **201** | 403 | **404** | `@IsStrongPassword()`; update uses `{ id, tenantId }` |
+| 63 | `DELETE /users/:id` | `UsersController` | `@Roles('ADMIN')`, `@TenantId()` | 401 | 403 | **200** | 403 | **404** | Scoped by `{ id, tenantId }` |

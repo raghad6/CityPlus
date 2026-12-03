@@ -44,13 +44,55 @@ export class ProjectsController {
   @Roles('ADMIN')
   @Throttle({ default: { limit: authThrottleLimit(10), ttl: 60_000 } })
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
-  import(@CurrentUser() user: AuthUser, @TenantId() tenantId: string, @UploadedFile() file?: Express.Multer.File) {
+  import(
+    @CurrentUser() user: AuthUser,
+    @TenantId() tenantId: string,
+    @Query('dryRun') dryRunParam?: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
     if (!file) throw new BadRequestException({ code: 'NO_FILE' });
     const hasXlsxExt = /\.xlsx$/i.test(file.originalname ?? '');
     if (file.mimetype !== XLSX && !hasXlsxExt) {
       throw new BadRequestException({ code: 'INVALID_FILE_TYPE' });
     }
-    return this.excel.importXlsx(user, tenantId, file.buffer);
+    const dryRun = dryRunParam === 'true' || dryRunParam === '1';
+    return this.excel.importXlsx(user, tenantId, file.buffer, {
+      dryRun,
+      fileName: file.originalname || 'import.xlsx',
+    });
+  }
+
+  @Get('import/jobs')
+  @Roles('ADMIN')
+  listImportJobs(@TenantId() tenantId: string) {
+    return this.excel.listJobs(tenantId);
+  }
+
+  @Get('import/jobs/:id')
+  @Roles('ADMIN')
+  getImportJob(@TenantId() tenantId: string, @Param('id') id: string) {
+    return this.excel.getJob(tenantId, id);
+  }
+
+  @Get('import/jobs/:id/report')
+  @Roles('ADMIN')
+  async downloadImportReport(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Query('format') format: string | undefined,
+    @Res() res: Response,
+  ) {
+    if (format === 'json') {
+      const report = await this.excel.buildValidationReportJson(tenantId, id);
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="import-validation-report-${report.jobId}.json"`);
+      res.send(JSON.stringify(report, null, 2));
+      return;
+    }
+    const { jobId, buffer } = await this.excel.buildValidationReportXlsx(tenantId, id);
+    res.setHeader('Content-Type', XLSX);
+    res.setHeader('Content-Disposition', `attachment; filename="import-validation-report-${jobId}.xlsx"`);
+    res.send(buffer);
   }
 
   @Get(':id')

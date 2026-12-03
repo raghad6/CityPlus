@@ -126,6 +126,7 @@ const STATUS_WORDS: Record<string, string> = {
   [normText('done')]: 'COMPLETED', [normText('جاري التنفيذ')]: 'IN_PROGRESS', [normText('جاري')]: 'IN_PROGRESS',
   [normText('ongoing')]: 'IN_PROGRESS', [normText('partial')]: 'PARTIAL', [normText('ملغي')]: 'CANCELLED',
   [normText('canceled')]: 'CANCELLED', [normText('on hold')]: 'STOPPED', [normText('لم ينفذ')]: 'NOT_STARTED',
+  [normText('متأخر')]: 'POSTPONED',
 };
 const LEVEL_WORDS: Record<string, string> = {
   ...Object.fromEntries(Object.entries(LEVEL_AR).flatMap(([k, ar]) => [[normText(ar), k], [normText(k), k]])),
