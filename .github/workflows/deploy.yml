@@ -1,0 +1,136 @@
+# CityPlus CI/CD Workflow (Items 6.2, 6.3, 6.4)
+#
+# Required GitHub Repository / Environment Settings:
+#   - GitHub Environment 'staging':
+#       Secrets: STAGING_VPS_HOST, STAGING_DEPLOY_SSH_KEY
+#   - GitHub Environment 'production' (configure Required Reviewers = manual approval gate):
+#       Secrets: PROD_VPS_HOST, PROD_DEPLOY_SSH_KEY
+#   - Optional: STAGING_VPS_KNOWN_HOSTS, PROD_VPS_KNOWN_HOSTS
+
+name: Build, Test & Deploy (Staging -> Production)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_prod:
+        description: "Trigger production promotion for this commit"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_OWNER: raghad6
+
+jobs:
+  test-and-build:
+    name: Test, Migrate Check & Build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci_ephemeral_password
+          POSTGRES_DB: cityplus_ci
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:ci_ephemeral_password@localhost:5432/cityplus_ci
+      JWT_SECRET: ci-test-only-secret-at-least-32-chars-long
+      COOKIE_SECURE: "true"
+      SEED_DEMO: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install API dependencies (deterministic)
+        run: npm --prefix apps/api ci
+      - name: Apply versioned Prisma migrations (never db push)
+        working-directory: apps/api
+        run: npx prisma migrate deploy
+      - name: Build API
+        run: npm --prefix apps/api run build
+      - name: Run automated API unit tests
+        run: npm --prefix apps/api test
+      - name: Run automated API E2E tests (Item 6.2)
+        run: npm --prefix apps/api run test:e2e
+      - name: Install Web dependencies (deterministic)
+        run: npm --prefix apps/web ci
+      - name: Typecheck & build Web
+        run: |
+          npx --prefix apps/web tsc -p apps/web --noEmit
+          npm --prefix apps/web run build
+
+  publish-images:
+    name: Publish Immutable Container Images
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compute immutable release tag
+        id: meta
+        run: echo "tag=sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./apps/api
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/cityplus-api:${{ steps.meta.outputs.tag }}
+      - name: Build and push Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./apps/web
+          push: true
+          build-args: |
+            API_URL=http://api:4000
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/cityplus-web:${{ steps.meta.outputs.tag }}
+
+  deploy-staging:
+    name: Auto-Deploy to Staging Contabo VPS
+    needs: publish-images
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+    steps:
+      - name: Deploy immutable tag to Staging VPS
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.STAGING_VPS_HOST }}
+          username: deploy
+          key: ${{ secrets.STAGING_DEPLOY_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            /opt/cityplus/bin/deploy.sh "${{ needs.publish-images.outputs.image_tag }}"
+
+  deploy-production:
+    name: Deploy to Production Contabo VPS (Manual Approval Gate)
+    needs: [publish-images, deploy-staging]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      # Configure 'Required reviewers' in GitHub Settings -> Environments -> production
+      name: production
+    steps:
+      - name: Deploy verified immutable tag to Production VPS
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.PROD_VPS_HOST }}
+          username: deploy
+          key: ${{ secrets.PROD_DEPLOY_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            /opt/cityplus/bin/deploy.sh "${{ needs.publish-images.outputs.image_tag }}"

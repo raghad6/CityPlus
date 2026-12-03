@@ -1,25 +1,44 @@
 name: CI
+
 on: [push, pull_request]
+
 jobs:
-  build:
+  build-and-test:
+    name: Build, Migrate & Test
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
-        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: cityplus }
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci_ephemeral_password
+          POSTGRES_DB: cityplus_ci
         ports: ["5432:5432"]
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-retries 10
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cityplus
+      DATABASE_URL: postgresql://postgres:ci_ephemeral_password@localhost:5432/cityplus_ci
+      JWT_SECRET: ci-test-only-secret-at-least-32-chars-long
+      COOKIE_SECURE: "true"
+      SEED_DEMO: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm --prefix apps/api install
-      - run: npm --prefix apps/api run build
-      - run: npm --prefix apps/api run db:push
-      - run: npm --prefix apps/api run seed
-      - run: npm --prefix apps/web install
-      - run: npx --prefix apps/web tsc -p apps/web --noEmit
-      - run: npm --prefix apps/web run build
+        with:
+          node-version: 22
+      - name: Install API dependencies (deterministic)
+        run: npm --prefix apps/api ci
+      - name: Apply versioned Prisma migrations (never db push)
+        working-directory: apps/api
+        run: npx prisma migrate deploy
+      - name: Build API
+        run: npm --prefix apps/api run build
+      - name: Run API unit tests
+        run: npm --prefix apps/api test
+      - name: Run API E2E tests
+        run: npm --prefix apps/api run test:e2e
+      - name: Install Web dependencies (deterministic)
+        run: npm --prefix apps/web ci
+      - name: Typecheck Web
+        run: npx --prefix apps/web tsc -p apps/web --noEmit
+      - name: Build Web
+        run: npm --prefix apps/web run build
