@@ -280,6 +280,8 @@ describe('RBAC Matrix & Multi-Tenant Isolation (e2e)', () => {
       for (const path of routes) {
         await request(server).get(path).expect(401);
       }
+      await request(server).get(`/projects/${projA1Id}/reports/context`).expect(401);
+      await request(server).patch(`/reports/${staffA2PendingReportId}`).send({}).expect(401);
     });
   });
 
@@ -311,6 +313,8 @@ describe('RBAC Matrix & Multi-Tenant Isolation (e2e)', () => {
       for (const path of tenantRoutes) {
         await request(server).get(path).set('Cookie', ownerCookie).expect(403);
       }
+      await request(server).get(`/projects/${projA1Id}/reports/context`).set('Cookie', ownerCookie).expect(403);
+      await request(server).patch(`/reports/${staffA2PendingReportId}`).set('Cookie', ownerCookie).send({}).expect(403);
     });
   });
 
@@ -398,8 +402,9 @@ describe('RBAC Matrix & Multi-Tenant Isolation (e2e)', () => {
         expect(a.user.email).toBeUndefined();
       }
 
-      // Unassigned project returns 404 on read and report submit
+      // Unassigned project returns 404 on read, report context, and report submit
       await request(server).get(`/projects/${projA2Id}`).set('Cookie', staffA1Cookie).expect(404);
+      await request(server).get(`/projects/${projA2Id}/reports/context`).set('Cookie', staffA1Cookie).expect(404);
       await request(server)
         .post(`/projects/${projA2Id}/reports`)
         .set('Cookie', staffA1Cookie)
@@ -408,10 +413,22 @@ describe('RBAC Matrix & Multi-Tenant Isolation (e2e)', () => {
           completionPercent: 20,
           spentK: 10,
           activities: 'Should be rejected',
+          localBudgetLine: 'Line 1',
           localContributionK: 5,
+          partnerName: 'Partner 1',
           partnerContributionK: 5,
         })
         .expect(404);
+
+      // Report context on assigned project works and does not expose peer emails
+      const staffCtx = await request(server)
+        .get(`/projects/${projA1Id}/reports/context`)
+        .set('Cookie', staffA1Cookie)
+        .expect(200);
+      expect(staffCtx.body.myPendingReport).toBeNull();
+      for (const peer of staffCtx.body.otherUsersUpdates) {
+        expect(peer.latestReport?.author?.email).toBeUndefined();
+      }
 
       // Submit own report on assigned project succeeds (201)
       const sub = await request(server)
@@ -422,11 +439,36 @@ describe('RBAC Matrix & Multi-Tenant Isolation (e2e)', () => {
           completionPercent: 55,
           spentK: 25,
           activities: 'Staff A1 field work',
+          localBudgetLine: 'Local Budget 2025',
           localContributionK: 10,
+          partnerName: 'Partner Org',
           partnerContributionK: 15,
         })
         .expect(201);
       const ownReportId = sub.body.id;
+
+      // Can PATCH own pending report, cannot PATCH other staff's pending or approved report (404)
+      await request(server)
+        .patch(`/reports/${ownReportId}`)
+        .set('Cookie', staffA1Cookie)
+        .send({
+          editedTabs: ['progress'],
+          status: 'IN_PROGRESS',
+          completionPercent: 60,
+          spentK: 28,
+          activities: 'Staff A1 updated field work',
+        })
+        .expect(200);
+      await request(server)
+        .patch(`/reports/${staffA2PendingReportId}`)
+        .set('Cookie', staffA1Cookie)
+        .send({ editedTabs: ['progress'], status: 'IN_PROGRESS', completionPercent: 70, spentK: 55, activities: 'Tamper' })
+        .expect(404);
+      await request(server)
+        .patch(`/reports/${staffA2ApprovedReportId}`)
+        .set('Cookie', staffA1Cookie)
+        .send({ editedTabs: ['progress'], status: 'IN_PROGRESS', completionPercent: 70, spentK: 55, activities: 'Tamper' })
+        .expect(404);
 
       // GET /reports only shows own report
       const myReports = await request(server).get('/reports').set('Cookie', staffA1Cookie).expect(200);
@@ -503,7 +545,13 @@ describe('RBAC Matrix & Multi-Tenant Isolation (e2e)', () => {
       // Reports isolation
       const repListB = await request(server).get('/reports').set('Cookie', adminBCookie).expect(200);
       expect(repListB.body).toEqual([]);
+      await request(server).get(`/projects/${projA1Id}/reports/context`).set('Cookie', adminBCookie).expect(404);
       await request(server).get(`/reports/${staffA2PendingReportId}`).set('Cookie', adminBCookie).expect(404);
+      await request(server)
+        .patch(`/reports/${staffA2PendingReportId}`)
+        .set('Cookie', adminBCookie)
+        .send({ editedTabs: ['progress'], status: 'IN_PROGRESS', completionPercent: 90, spentK: 1, activities: 'Cross tenant' })
+        .expect(404);
       await request(server)
         .post(`/projects/${projA1Id}/reports`)
         .set('Cookie', adminBCookie)
@@ -512,7 +560,9 @@ describe('RBAC Matrix & Multi-Tenant Isolation (e2e)', () => {
           completionPercent: 99,
           spentK: 1,
           activities: 'Cross tenant',
+          localBudgetLine: 'Line',
           localContributionK: 1,
+          partnerName: 'Partner',
           partnerContributionK: 1,
         })
         .expect(404);

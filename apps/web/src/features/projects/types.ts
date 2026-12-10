@@ -1,8 +1,19 @@
 import type { NamedRef } from '@/lib/types';
-import type { Report } from '@/features/reports/types';
+import type { PeerUserUpdate, Report } from '@/features/reports/types';
 
 export type ProjectStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'PARTIAL' | 'COMPLETED' | 'POSTPONED' | 'STOPPED' | 'CANCELLED';
 export type AchievementLevel = 'EXCELLENT' | 'GOOD' | 'AVERAGE' | 'WEAK';
+export type ReportTab = 'info' | 'progress' | 'evaluation' | 'funding';
+export type ProjectWarningCode =
+  | 'COMPLETED_LOW_ACHIEVEMENT'
+  | 'COMPLETED_NO_REPORTS'
+  | 'INCOMPLETE_PROJECT_INFO'
+  | 'STATUS_PROGRESS_CONFLICT';
+
+export interface ProjectWarning {
+  code: ProjectWarningCode;
+  fields?: string[];
+}
 
 export const PROJECT_STATUSES: ProjectStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'PARTIAL', 'COMPLETED', 'POSTPONED', 'STOPPED', 'CANCELLED'];
 export const LEVELS: AchievementLevel[] = ['EXCELLENT', 'GOOD', 'AVERAGE', 'WEAK'];
@@ -30,6 +41,8 @@ export interface Project {
   _count?: { reports: number; assignments: number };
   assignments?: { user: { id: string; name: string; email: string; department?: NamedRef | null } }[];
   reports?: Report[];
+  warnings?: ProjectWarning[];
+  peerUpdates?: PeerUserUpdate[];
 }
 
 /** Filters of the projects list (they mirror the URL query string). */
@@ -37,8 +50,12 @@ export interface ProjectFilters {
   q?: string; status?: string; departmentId?: string; due?: string; sort?: string; page?: number; pageSize?: number;
 }
 
-/** Body sent when creating or editing a project (built by the wizard). */
-export type ProjectInput = Record<string, unknown> & { extraDepartmentIds?: string[]; assigneeIds?: string[] };
+/** Body sent when creating or editing a project or report (built by the wizard). */
+export type ProjectInput = Record<string, unknown> & {
+  extraDepartmentIds?: string[];
+  assigneeIds?: string[];
+  editedTabs?: ReportTab[];
+};
 
 export interface ImportIssue {
   row: number;

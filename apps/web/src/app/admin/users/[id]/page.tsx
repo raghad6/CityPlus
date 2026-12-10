@@ -39,6 +39,7 @@ export default function UserPage({ params }: { params: { id: string } }) {
   }, [user]);
 
   const save = useUpdateUser(params.id, { success: t('common.saved') });
+  const suspend = useUpdateUser(params.id, { success: t('users.suspended') });
   const saveProjects = useAssignProjects(params.id, { success: t('common.saved') });
   const reset = useResetPassword(params.id, { success: t('users.passwordReset'), onSuccess: () => setPassword('') });
   const del = useDeleteUser(params.id, { success: t('users.deleted'), onSuccess: () => router.replace('/admin/users') });
@@ -118,8 +119,23 @@ export default function UserPage({ params }: { params: { id: string } }) {
           {!isSelf && (
             <Card className="border-red-100 p-5">
               <div className="font-semibold text-red-700">{t('users.dangerZone')}</div>
-              <p className="mt-1 text-sm text-ink-500">{t('users.dangerBody')}</p>
-              <Button variant="danger" size="sm" className="mt-3" onClick={() => setConfirmDelete(true)}>{t('common.delete')}</Button>
+              <p className="mt-1 text-sm text-ink-600">{t('users.dangerBody')}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {user.status !== 'DISABLED' && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={suspend.isPending}
+                    disabled={del.isPending}
+                    onClick={() => suspend.mutate({ status: 'DISABLED' })}
+                  >
+                    {t('users.suspendRecommended')}
+                  </Button>
+                )}
+                <Button variant="danger" size="sm" disabled={suspend.isPending} onClick={() => setConfirmDelete(true)}>
+                  {t('common.delete')}
+                </Button>
+              </div>
             </Card>
           )}
         </div>

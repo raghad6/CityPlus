@@ -17,7 +17,7 @@ function UsersList() {
   const params = useSearchParams();
   const { data: departments = [] } = useDepartments();
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState(params.get('status') === 'PENDING' ? '' : params.get('status') ?? '');
+  const [status, setStatus] = useState(params.get('status') ?? '');
   const [departmentId, setDepartmentId] = useState('');
   const [addOpen, setAddOpen] = useState(false);
 
@@ -29,13 +29,28 @@ function UsersList() {
   const busyId = approve.isPending ? approve.variables : decline.isPending ? decline.variables : null;
 
   const list = (users ?? []).filter((u) => u.status !== 'PENDING' || status === 'PENDING');
+  const pendingCount = pending.data?.length ?? 0;
 
   return (
     <>
       <PageHeader
         title={t('users.title')}
         subtitle={t('users.subtitle')}
-        actions={<Button icon={<UserPlus className="h-4 w-4" />} onClick={() => setAddOpen(true)}>{t('users.add')}</Button>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {pendingCount > 0 && (
+              <Button
+                variant={status === 'PENDING' ? 'primary' : 'outline'}
+                size="sm"
+                aria-pressed={status === 'PENDING'}
+                onClick={() => setStatus((s) => (s === 'PENDING' ? '' : 'PENDING'))}
+              >
+                {t('users.pendingCounter', { n: pendingCount })}
+              </Button>
+            )}
+            <Button icon={<UserPlus className="h-4 w-4" />} onClick={() => setAddOpen(true)}>{t('users.add')}</Button>
+          </div>
+        }
       />
 
       {!!pending.data?.length && (
@@ -90,6 +105,7 @@ function UsersList() {
           </Select>
           <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t('users.status')}>
             <option value="">{t('users.status')}: {t('common.all')}</option>
+            <option value="PENDING">{t('userStatus.PENDING')}</option>
             <option value="ACTIVE">{t('userStatus.ACTIVE')}</option>
             <option value="DISABLED">{t('userStatus.DISABLED')}</option>
           </Select>

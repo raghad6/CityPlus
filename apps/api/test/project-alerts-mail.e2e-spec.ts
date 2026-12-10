@@ -19,6 +19,7 @@ describe('Project Lifecycle Email Alerts — Item 3.4 (Live Mailpit e2e)', () =>
   let events: ProjectEventsService;
   let tenantAId: string;
   let tenantBId: string;
+  let deptAId: string;
   let adminACookie: string;
   let assignedStaffId: string;
 
@@ -43,6 +44,11 @@ describe('Project Lifecycle Email Alerts — Item 3.4 (Live Mailpit e2e)', () =>
     });
     tenantAId = tenantA.id;
     tenantBId = tenantB.id;
+
+    const deptA = await ctx.prisma.department.create({
+      data: { tenantId: tenantAId, name: 'دائرة الهندسة', nameEn: 'Engineering Department' },
+    });
+    deptAId = deptA.id;
 
     await ctx.prisma.user.create({
       data: {
@@ -126,6 +132,7 @@ describe('Project Lifecycle Email Alerts — Item 3.4 (Live Mailpit e2e)', () =>
       .send({
         programName: 'برنامج الطرق',
         componentName: 'تأهيل شارع المدينة',
+        departmentId: deptAId,
         startDate: yesterday,
         dueDate: nextMonth,
         status: 'IN_PROGRESS',

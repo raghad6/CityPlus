@@ -251,12 +251,24 @@ describe('Full Core Municipality Workflow — Item 6.2 (Live PostgreSQL + Live M
         spentK: 45,
         activities: 'إنجاز كافة أعمال التعبيد والبنية التحتية والتسليم النهائي',
         achievementLevel: 'EXCELLENT',
+        localBudgetLine: 'بند تطوير الطرق 2025',
         localContributionK: 30,
+        partnerName: 'صندوق تطوير البلديات',
         partnerContributionK: 15,
       })
       .expect(201);
     expect(submitReportRes.body.status).toBe('PENDING');
     const reportId: string = submitReportRes.body.id;
+
+    // Issue 21: Admin receives REPORT_SUBMITTED notification pointing to the pending report
+    const adminNotifs = await request(server)
+      .get('/notifications')
+      .set('Cookie', adminCookie)
+      .expect(200);
+    const reportSubNotif = adminNotifs.body.find(
+      (n: any) => n.type === 'REPORT_SUBMITTED' && n.link === `/admin/reports/${reportId}`,
+    );
+    expect(reportSubNotif).toBeDefined();
 
     // Dashboard shows 1 pending report before approval
     const dashboardPending = await request(server)

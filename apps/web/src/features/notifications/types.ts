@@ -1,4 +1,4 @@
-export type NotificationType = 'PROJECT_STARTED' | 'PROJECT_DUE' | 'PROJECT_COMPLETED' | 'SUMMARY_READY';
+export type NotificationType = 'PROJECT_STARTED' | 'PROJECT_DUE' | 'PROJECT_COMPLETED' | 'SUMMARY_READY' | 'REPORT_SUBMITTED';
 
 export interface AppNotification {
   id: string;

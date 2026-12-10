@@ -1,11 +1,19 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, ProjectStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../common/decorators';
 import { plain } from '../common/util';
 import { ProjectDto, ProjectQueryDto, UpdateProjectDto } from './projects.dto';
-import { CLOSED_STATUSES, visibleProjects } from './project-rules';
+import {
+  buildPeerUpdates,
+  CLOSED_STATUSES,
+  computeProjectWarnings,
+  TAB_FIELDS,
+  validateFunding,
+  validateStatusProgress,
+  visibleProjects,
+} from './project-rules';
 import { ProjectEventsService } from '../project-events/project-events.service';
 
 export type ProjectQuery = ProjectQueryDto;
@@ -36,7 +44,9 @@ export class ProjectsService {
       });
     }
     if (q.status) where.status = { in: q.status.split(',') as any };
-    if (q.departmentId) {
+    if (q.departmentId === 'unassigned') {
+      and.push({ departmentId: null });
+    } else if (q.departmentId) {
       and.push({ OR: [{ departmentId: q.departmentId }, { departments: { some: { departmentId: q.departmentId } } }] });
     }
     if (q.planYear) where.planYear = Number(q.planYear);
@@ -105,13 +115,32 @@ export class ProjectsService {
         reports: {
           where: { tenantId, ...(isStaff ? { authorId: user.id } : {}) },
           orderBy: { createdAt: 'desc' },
-          take: 20,
-          include: { author: { select: { id: true, name: true } }, reviewer: { select: { id: true, name: true } } },
+          take: 50,
+          include: {
+            author: { select: { id: true, name: true, department: { select: { name: true, nameEn: true } } } },
+            reviewer: { select: { id: true, name: true } },
+          },
         },
       },
     });
     if (!project) throw new NotFoundException();
-    return plain(project);
+
+    const [totalReportsCount, peerCandidateReports] = await Promise.all([
+      this.prisma.report.count({ where: { tenantId, projectId: id } }),
+      this.prisma.report.findMany({
+        where: { tenantId, projectId: id, status: { in: ['PENDING', 'APPROVED'] } },
+        orderBy: { createdAt: 'desc' },
+        include: {
+          author: { select: { id: true, name: true, department: { select: { name: true, nameEn: true } } } },
+          reviewer: { select: { id: true, name: true } },
+        },
+      }),
+    ]);
+
+    const warnings = computeProjectWarnings(project, totalReportsCount);
+    const peerUpdates = buildPeerUpdates(peerCandidateReports, user.id);
+
+    return plain({ ...project, warnings, peerUpdates });
   }
 
   private async checkRefs(tenantId: string, dto: Partial<ProjectDto>) {
@@ -132,19 +161,50 @@ export class ProjectsService {
     if (startDate !== undefined) data.startDate = startDate ? new Date(startDate) : null;
     if (dueDate !== undefined) data.dueDate = dueDate ? new Date(dueDate) : null;
     if (data.status === 'COMPLETED' && data.completionPercent === undefined) data.completionPercent = 100;
+    if (data.status === 'NOT_STARTED' && data.completionPercent === undefined) data.completionPercent = 0;
     return { data, departmentId };
   }
 
   async create(user: AuthUser, dto: ProjectDto) {
     const tenantId = user.tenantId!;
+    if (!dto.departmentId?.trim()) {
+      throw new BadRequestException({ code: 'DEPARTMENT_REQUIRED', fields: ['departmentId'] });
+    }
     await this.checkRefs(tenantId, dto);
     const tenant = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    const planYear = dto.planYear ?? tenant.planYear;
+
+    // Issue 8: prevent duplicate project name or component number in same tenant & planYear
+    const dupOr: Prisma.ProjectWhereInput[] = [
+      { componentName: { equals: dto.componentName.trim(), mode: 'insensitive' } },
+    ];
+    if (dto.componentNumber?.trim()) {
+      dupOr.push({ componentNumber: { equals: dto.componentNumber.trim(), mode: 'insensitive' } });
+    }
+    const dup = await this.prisma.project.findFirst({
+      where: { tenantId, planYear, OR: dupOr },
+      select: { id: true, componentName: true, componentNumber: true },
+    });
+    if (dup) {
+      throw new ConflictException({
+        code: 'DUPLICATE_PROJECT',
+        existingId: dup.id,
+        existingName: dup.componentName,
+        existingNumber: dup.componentNumber,
+      });
+    }
+
     const { data, departmentId } = this.data(dto);
+    const effectiveStatus = (data.status as ProjectStatus | undefined) ?? 'NOT_STARTED';
+    const effectiveCompletion = (data.completionPercent as number | undefined) ?? 0;
+    validateStatusProgress(effectiveStatus, effectiveCompletion);
+    validateFunding(dto);
+
     const extra = [...new Set(dto.extraDepartmentIds ?? [])].filter((d) => d !== departmentId);
     const project = await this.prisma.project.create({
       data: {
         ...(data as any),
-        planYear: dto.planYear ?? tenant.planYear,
+        planYear,
         tenant: { connect: { id: tenantId } },
         department: departmentId ? { connect: { id: departmentId } } : undefined,
         departments: { create: extra.map((departmentId) => ({ departmentId })) },
@@ -162,6 +222,26 @@ export class ProjectsService {
     if (!existing) throw new NotFoundException();
     await this.checkRefs(tenantId, dto);
     const { data, departmentId } = this.data(dto);
+
+    if (dto.status !== undefined || dto.completionPercent !== undefined) {
+      const effectiveStatus = (data.status as ProjectStatus | undefined) ?? existing.status;
+      const effectiveCompletion =
+        data.completionPercent !== undefined ? (data.completionPercent as number) : existing.completionPercent;
+      validateStatusProgress(effectiveStatus, effectiveCompletion);
+    }
+
+    const hasFundingChange = TAB_FIELDS.funding.some((f) => (dto as any)[f] !== undefined);
+    if (hasFundingChange) {
+      validateFunding({
+        localContributionK:
+          dto.localContributionK !== undefined ? dto.localContributionK : existing.localContributionK,
+        localBudgetLine: dto.localBudgetLine !== undefined ? dto.localBudgetLine : existing.localBudgetLine,
+        partnerContributionK:
+          dto.partnerContributionK !== undefined ? dto.partnerContributionK : existing.partnerContributionK,
+        partnerName: dto.partnerName !== undefined ? dto.partnerName : existing.partnerName,
+      });
+    }
+
     await this.prisma.$transaction(async (tx) => {
       await tx.project.update({
         where: { id, tenantId },

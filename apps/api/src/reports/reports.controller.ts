@@ -1,17 +1,28 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { AuthUser, CurrentUser, Roles, TenantId } from '../common/decorators';
-import { ProgressFieldsDto } from '../projects/projects.dto';
-import { ApproveReportDto, RejectReportDto, ReportsQueryDto } from './reports.dto';
+import { ApproveReportDto, RejectReportDto, ReportsQueryDto, SubmitReportDto } from './reports.dto';
 import { ReportsService } from './reports.service';
 
 @Controller()
 export class ReportsController {
   constructor(private reports: ReportsService) {}
 
+  @Get('projects/:projectId/reports/context')
+  @Roles('ADMIN', 'STAFF')
+  context(@CurrentUser() user: AuthUser, @TenantId() _t: string, @Param('projectId') projectId: string) {
+    return this.reports.context(user, projectId);
+  }
+
   @Post('projects/:projectId/reports')
   @Roles('ADMIN', 'STAFF')
-  submit(@CurrentUser() user: AuthUser, @TenantId() _t: string, @Param('projectId') projectId: string, @Body() dto: ProgressFieldsDto) {
+  submit(@CurrentUser() user: AuthUser, @TenantId() _t: string, @Param('projectId') projectId: string, @Body() dto: SubmitReportDto) {
     return this.reports.submit(user, projectId, dto);
+  }
+
+  @Patch('reports/:id')
+  @Roles('ADMIN', 'STAFF')
+  updatePending(@CurrentUser() user: AuthUser, @TenantId() _t: string, @Param('id') id: string, @Body() dto: SubmitReportDto) {
+    return this.reports.updatePending(user, id, dto);
   }
 
   @Get('reports')

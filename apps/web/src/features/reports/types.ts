@@ -1,18 +1,70 @@
 import type { NamedRef } from '@/lib/types';
-import type { Project } from '@/features/projects/types';
+import type { Project, ProjectWarning, ReportTab } from '@/features/projects/types';
 
 export type ReportStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
-/** A staff progress report. `payload` holds the proposed project changes (steps 2–4). */
+/** A progress report. `payload` holds the proposed project changes for the edited tabs. */
 export interface Report {
-  id: string; projectId: string; status: ReportStatus; payload: Partial<Project>; reviewNote?: string | null;
-  createdAt: string; reviewedAt?: string | null;
-  author?: { id: string; name: string; email?: string; department?: NamedRef | null };
+  id: string;
+  projectId: string;
+  status: ReportStatus;
+  payload: Partial<Project>;
+  editedTabs?: ReportTab[];
+  version?: number;
+  supersedesId?: string | null;
+  authorId?: string | null;
+  authorName?: string | null;
+  authorDepartment?: string | null;
+  authorDepartmentEn?: string | null;
+  reviewNote?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+  reviewedAt?: string | null;
+  author?: { id: string; name: string; email?: string; department?: NamedRef | null } | null;
   reviewer?: { id: string; name: string } | null;
   project?: Partial<Project> & { id: string; componentName: string };
+  hasConflict?: boolean;
+  pendingCountForProject?: number;
 }
 
-/** A report together with the full current project (review page: before vs. after). */
-export type ReportWithProject = Report & { project: Project };
+export interface PeerUserUpdate {
+  authorKey: string;
+  authorId: string | null;
+  authorName: string;
+  authorDepartment?: { name: string; nameEn?: string | null } | null;
+  isDeletedUser: boolean;
+  latestReport: Report;
+  hasPending: boolean;
+}
+
+export interface AuthorReportHistory {
+  authorKey: string;
+  authorId: string | null;
+  authorName: string;
+  authorDepartment?: { name: string; nameEn?: string | null } | null;
+  isDeletedUser: boolean;
+  latest: Report;
+  versions: Report[];
+}
+
+export interface ReportContext {
+  project: Project;
+  myPendingReport: Report | null;
+  myLatestReport: Report | null;
+  lastReportAt: string | null;
+  otherUsersUpdates: PeerUserUpdate[];
+  historyByAuthor: AuthorReportHistory[];
+  hasConflict: boolean;
+  warnings: ProjectWarning[];
+}
+
+/** A report together with the full current project, peer reports, author history, and warnings. */
+export type ReportWithProject = Report & {
+  project: Project;
+  peerReports?: Report[];
+  authorHistory?: Report[];
+  hasConflict?: boolean;
+  warnings?: ProjectWarning[];
+};
 
 export interface ReportFilters { status?: ReportStatus; projectId?: string }

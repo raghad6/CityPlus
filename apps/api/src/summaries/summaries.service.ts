@@ -230,7 +230,7 @@ export class SummariesService {
         approved: reports.filter((r) => r.status === 'APPROVED').length,
         rejected: reports.filter((r) => r.status === 'REJECTED').length,
         pending: reports.filter((r) => r.status === 'PENDING').length,
-        items: reports.slice(0, 50).map((r) => ({ project: r.project.componentName, author: r.author.name, status: r.status, date: r.createdAt.toISOString() })),
+        items: reports.slice(0, 50).map((r) => ({ project: r.project.componentName, author: r.author?.name ?? r.authorName ?? '', status: r.status, date: r.createdAt.toISOString() })),
       },
     };
   }

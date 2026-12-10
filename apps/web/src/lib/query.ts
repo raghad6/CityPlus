@@ -14,7 +14,7 @@ export interface ActionOptions<TRes = unknown, TVars = void> {
 /** Translate an API error into a friendly message, looking up `<prefix>.err.<CODE>` keys. */
 export function useErrorMessage() {
   const { t } = useI18n();
-  return (e: unknown, prefixes: string[] = ['auth', 'users', 'reports', 'profile', 'platform', 'common']) => {
+  return (e: unknown, prefixes: string[] = ['auth', 'users', 'projects', 'reports', 'profile', 'platform', 'common']) => {
     if (e instanceof ApiError && e.code) {
       for (const p of prefixes) {
         const key = `${p}.err.${e.code}` as DictKey;

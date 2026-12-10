@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, CalendarCheck, CalendarClock, CheckCircle2, FileBarChart } from 'lucide-react';
+import { Bell, CalendarCheck, CalendarClock, CheckCircle2, ClipboardCheck, FileBarChart } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/i18n';
 import { date } from '@/lib/format';
@@ -15,6 +15,7 @@ const ICONS: Record<NotificationType, React.ElementType> = {
   PROJECT_DUE: CalendarCheck,
   PROJECT_COMPLETED: CheckCircle2,
   SUMMARY_READY: FileBarChart,
+  REPORT_SUBMITTED: ClipboardCheck,
 };
 
 /** Header bell: unread count, and a panel with the latest notifications. */

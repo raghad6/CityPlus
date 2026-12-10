@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle, ArrowLeft, Banknote, ClipboardCheck, FolderKanban, Gauge, Plus, UserPlus,
@@ -32,6 +33,7 @@ function useIsMobile() {
 
 export default function AdminDashboard() {
   const { t, lang, dir, n } = useI18n();
+  const router = useRouter();
   const { data: me } = useMe();
   const [year, setYear] = useState<string>('');
   const { data, isLoading } = useAdminDashboard(year);
@@ -42,12 +44,17 @@ export default function AdminDashboard() {
   const rtl = dir === 'rtl';
   const labelLimit = isMobile ? 13 : 22;
   const deptData = data.byDepartment.map((d) => ({
-    name: short(d.departmentId ? n({ name: d.name, nameEn: d.nameEn }) : '—', labelLimit),
+    departmentId: d.departmentId ?? 'unassigned',
+    name: short(d.departmentId ? n({ name: d.name, nameEn: d.nameEn }) : t('summaries.noDept'), labelLimit),
     completion: d.avgCompletion,
     cost: d.totalCostK,
     spent: d.spentK,
     count: d.count,
   }));
+  const openDeptProjects = (entry?: { departmentId?: string; payload?: { departmentId?: string } }) => {
+    const deptId = entry?.departmentId ?? entry?.payload?.departmentId;
+    if (deptId) router.push(`/admin/projects?departmentId=${encodeURIComponent(deptId)}`);
+  };
   const statusData = data.byStatus.map((s) => ({ name: t(`status.${s.status}`), value: s.count, color: STATUS_STYLE[s.status].color }));
   const spentPct = totals.yearCostK ? Math.round((totals.spentK / totals.yearCostK) * 100) : 0;
   const deptChartHeight = Math.max(320, deptData.length * (isMobile ? 40 : 36) + 48);
@@ -124,7 +131,7 @@ export default function AdminDashboard() {
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="overflow-hidden xl:col-span-2">
-          <CardHeader title={t('dash.byDepartment')} />
+          <CardHeader title={t('dash.byDepartment')} subtitle={deptData.length ? t('dash.clickDeptHint') : undefined} />
           <div className="px-2 pb-4 pt-2" style={{ height: deptChartHeight }} dir="ltr">
             {deptData.length ? (
               <ResponsiveContainer width="100%" height="100%">
@@ -143,7 +150,14 @@ export default function AdminDashboard() {
                     tick={{ fontSize: isMobile ? 11 : 12, fill: '#3d4444' }}
                   />
                   <Tooltip formatter={(v) => [`${v}%`, t('dash.avgCompletion')]} cursor={{ fill: '#f7f8f8' }} />
-                  <Bar dataKey="completion" fill="#1a7a64" radius={[4, 4, 4, 4]} barSize={16} />
+                  <Bar
+                    dataKey="completion"
+                    fill="#1a7a64"
+                    radius={[4, 4, 4, 4]}
+                    barSize={16}
+                    cursor="pointer"
+                    onClick={openDeptProjects}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -184,7 +198,7 @@ export default function AdminDashboard() {
         <Card className="overflow-hidden xl:col-span-2">
           <CardHeader
             title={t('dash.budget')}
-            subtitle={`${t('dash.fundingSplit')}: ${t('dash.local')} ${money(lang, totals.localContributionK)} · ${t('dash.partner')} ${money(lang, totals.partnerContributionK)}`}
+            subtitle={`${t('dash.fundingSplit')}: ${t('dash.local')} ${money(lang, totals.localContributionK)} · ${t('dash.partner')} ${money(lang, totals.partnerContributionK)}${deptData.length ? ` · ${t('dash.clickDeptHint')}` : ''}`}
           />
           {!deptData.length ? (
             <div className="py-8"><Empty title={t('common.noResults')} /></div>
@@ -201,8 +215,8 @@ export default function AdminDashboard() {
                   <YAxis type="category" dataKey="name" width={104} orientation={rtl ? 'right' : 'left'} tick={{ fontSize: 11, fill: '#3d4444' }} />
                   <Tooltip formatter={(v) => money(lang, Number(v))} cursor={{ fill: '#f7f8f8' }} />
                   <Legend wrapperStyle={{ fontSize: 12, direction: dir }} />
-                  <Bar dataKey="cost" name={t('dash.totalCost')} fill="#0284c7" radius={[0, 4, 4, 0]} barSize={10} />
-                  <Bar dataKey="spent" name={t('dash.spent')} fill="#113f37" radius={[0, 4, 4, 0]} barSize={10} />
+                  <Bar dataKey="cost" name={t('dash.totalCost')} fill="#0284c7" radius={[0, 4, 4, 0]} barSize={10} cursor="pointer" onClick={openDeptProjects} />
+                  <Bar dataKey="spent" name={t('dash.spent')} fill="#113f37" radius={[0, 4, 4, 0]} barSize={10} cursor="pointer" onClick={openDeptProjects} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -219,8 +233,8 @@ export default function AdminDashboard() {
                     <YAxis orientation={rtl ? 'right' : 'left'} tick={{ fontSize: 12, fill: '#5a6464' }} tickFormatter={(v) => money(lang, Number(v))} width={72} />
                     <Tooltip formatter={(v) => money(lang, Number(v))} cursor={{ fill: '#f7f8f8' }} />
                     <Legend wrapperStyle={{ fontSize: 12, direction: dir }} />
-                    <Bar dataKey="cost" name={t('dash.totalCost')} fill="#0284c7" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="spent" name={t('dash.spent')} fill="#113f37" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="cost" name={t('dash.totalCost')} fill="#0284c7" radius={[4, 4, 0, 0]} cursor="pointer" onClick={openDeptProjects} />
+                    <Bar dataKey="spent" name={t('dash.spent')} fill="#113f37" radius={[4, 4, 0, 0]} cursor="pointer" onClick={openDeptProjects} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

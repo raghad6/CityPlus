@@ -106,6 +106,7 @@ function ProjectsList() {
           </Select>
           <Select value={filters.departmentId} onChange={(e) => update({ departmentId: e.target.value })} aria-label={t('projects.filterDept')}>
             <option value="">{t('projects.filterDept')}: {t('common.all')}</option>
+            <option value="unassigned">{t('summaries.noDept')}</option>
             {departments.map((d) => <option key={d.id} value={d.id}>{n(d)}</option>)}
           </Select>
           <Select value={filters.due} onChange={(e) => update({ due: e.target.value })} aria-label={t('projects.filterDue')}>
@@ -188,7 +189,7 @@ function ProjectsList() {
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-ink-700">{p.department ? n(p.department) : '—'}</td>
+                        <td className="px-4 py-3 text-ink-700">{p.department ? n(p.department) : t('summaries.noDept')}</td>
                         <td className="px-4 py-3"><StatusBadge status={p.status} /></td>
                         <td className="px-4 py-3"><ProgressLabel value={p.completionPercent} /></td>
                         <td className="px-4 py-3 tabular-nums text-ink-700">{money(lang, p.totalCostK)}</td>
@@ -209,7 +210,7 @@ function ProjectsList() {
                       <div className="font-medium text-ink-900">{p.componentName}</div>
                       <StatusBadge status={p.status} />
                     </div>
-                    <div className="text-xs text-ink-500">{p.department ? n(p.department) : '—'} · {date(lang, p.dueDate)}</div>
+                    <div className="text-xs text-ink-500">{p.department ? n(p.department) : t('summaries.noDept')} · {date(lang, p.dueDate)}</div>
                     <ProgressLabel value={p.completionPercent} />
                   </Link>
                 </li>
