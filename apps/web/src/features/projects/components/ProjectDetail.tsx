@@ -9,7 +9,7 @@ import { daysFromNow, date, money } from '@/lib/format';
 import { Avatar, Badge, Button, Card, CardHeader, ConfirmModal, Loading, Progress, buttonClasses } from '@/components/ui';
 import { useMe } from '@/features/auth/hooks';
 import { ReportBadge } from '@/features/reports/components/ReportBadge';
-import type { Report } from '@/features/reports/types';
+import { formatPeerDepartment, type Report } from '@/features/reports/types';
 import { useDeleteProject, useProject } from '../hooks';
 import { isOpen, type ProjectWarning } from '../types';
 import { StatusBadge } from './StatusBadge';
@@ -92,7 +92,7 @@ export function ProjectDetail({ id, area }: { id: string; area: 'admin' | 'porta
         byKey.set(peer.authorKey, {
           authorKey: peer.authorKey,
           authorName: peer.authorName || t('users.deletedUser'),
-          departmentName: peer.authorDepartment ? n(peer.authorDepartment) : null,
+          departmentName: formatPeerDepartment(peer, lang),
           isDeletedUser: peer.isDeletedUser,
           latest: peer.latestReport,
           versions: [peer.latestReport],

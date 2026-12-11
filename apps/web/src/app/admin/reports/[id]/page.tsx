@@ -50,11 +50,13 @@ export default function ReviewReportPage({ params }: { params: { id: string } })
   const project = r.project as unknown as Record<string, unknown>;
   const rows = REPORT_FIELDS.filter((f) => f.key in payload);
 
-  const peerReports = r.peerReports ?? [];
+  const peerReports: Report[] = (r.peerReports ?? [])
+    .map((item) => ('latestReport' in item ? item.latestReport : item))
+    .filter((item): item is Report => Boolean(item && item.payload));
   const comparisonReports: Report[] = peerReports.length > 0 ? [r, ...peerReports] : [];
   const comparisonRows = comparisonReports.length
     ? REPORT_FIELDS.filter((f) =>
-        comparisonReports.some((rep) => f.key in (rep.payload as Record<string, unknown>)),
+        comparisonReports.some((rep) => f.key in ((rep.payload ?? {}) as Record<string, unknown>)),
       )
     : [];
 

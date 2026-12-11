@@ -9,7 +9,7 @@ import { Badge, Button, Card, Field, Input, Select, Textarea } from '@/component
 import { useDepartments } from '@/features/departments/hooks';
 import { ReportBadge } from '@/features/reports/components/ReportBadge';
 import { formatField, REPORT_FIELD_KIND } from '@/features/reports/report-fields';
-import type { PeerUserUpdate } from '@/features/reports/types';
+import { formatPeerDepartment, type PeerUserUpdate } from '@/features/reports/types';
 import { useUsers } from '@/features/users/hooks';
 import {
   fieldToTab,
@@ -35,7 +35,7 @@ function PeerFieldHint({
   fieldKey: string;
   peerUpdates?: PeerUserUpdate[];
 }) {
-  const { t, n, lang } = useI18n();
+  const { t, lang } = useI18n();
   if (!peerUpdates?.length) return null;
 
   const entries = peerUpdates
@@ -45,7 +45,7 @@ function PeerFieldHint({
       const raw = payload[fieldKey];
       if (raw == null || raw === '') return null;
       const formatted = formatField(REPORT_FIELD_KIND[fieldKey], raw, lang, t);
-      const dept = peer.authorDepartment ? n(peer.authorDepartment) : null;
+      const dept = formatPeerDepartment(peer, lang);
       const author = peer.authorName || t('users.deletedUser');
       const when = date(lang, peer.latestReport.updatedAt ?? peer.latestReport.createdAt);
       return {
@@ -360,7 +360,7 @@ export function ProjectWizard({
             {peersOpen && (
               <ul className="divide-y divide-brand-100 border-t border-brand-100 px-4 py-1">
                 {peerUpdates.map((peer) => {
-                  const dept = peer.authorDepartment ? n(peer.authorDepartment) : null;
+                  const dept = formatPeerDepartment(peer, lang);
                   const rep = peer.latestReport;
                   return (
                     <li key={peer.authorKey} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">

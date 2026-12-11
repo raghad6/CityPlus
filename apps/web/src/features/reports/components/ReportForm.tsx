@@ -38,7 +38,7 @@ export function ReportForm({ id, area }: { id: string; area: 'admin' | 'portal' 
     onSuccess: (r) => onSaved(r, true),
   });
 
-  if (isLoading || !ctx) return <Loading />;
+  if (isLoading || !ctx || !ctx.project) return <Loading />;
 
   const { project: p, myPendingReport, myLatestReport, lastReportAt, otherUsersUpdates, warnings } = ctx;
   const overlay = myPendingReport?.payload ?? myLatestReport?.payload;

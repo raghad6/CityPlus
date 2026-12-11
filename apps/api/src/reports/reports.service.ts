@@ -199,7 +199,25 @@ export class ReportsService {
   /** Rich context for the project reporting page: own pending/latest report, peer updates, history, conflicts & warnings. */
   async context(user: AuthUser, projectId: string) {
     const tenantId = user.tenantId!;
-    const project = await this.prisma.project.findFirst({ where: { ...visibleProjects(user), id: projectId } });
+    const project = await this.prisma.project.findFirst({
+      where: { ...visibleProjects(user), id: projectId },
+      include: {
+        department: { select: { id: true, name: true, nameEn: true } },
+        departments: { include: { department: { select: { id: true, name: true, nameEn: true } } } },
+        assignments: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                department: { select: { name: true, nameEn: true } },
+              },
+            },
+          },
+        },
+      },
+    });
     if (!project) throw new NotFoundException();
 
     const allReports = await this.prisma.report.findMany({
@@ -256,6 +274,7 @@ export class ReportsService {
     const warnings = computeProjectWarnings(project, allReports.length);
 
     return plain({
+      project,
       myPendingReport,
       myLatestReport,
       lastReportAt,

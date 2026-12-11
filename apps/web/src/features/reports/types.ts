@@ -30,8 +30,9 @@ export interface Report {
 export interface PeerUserUpdate {
   authorKey: string;
   authorId: string | null;
-  authorName: string;
-  authorDepartment?: { name: string; nameEn?: string | null } | null;
+  authorName: string | null;
+  authorDepartment?: string | { name: string; nameEn?: string | null } | null;
+  authorDepartmentEn?: string | null;
   isDeletedUser: boolean;
   latestReport: Report;
   hasPending: boolean;
@@ -40,11 +41,23 @@ export interface PeerUserUpdate {
 export interface AuthorReportHistory {
   authorKey: string;
   authorId: string | null;
-  authorName: string;
-  authorDepartment?: { name: string; nameEn?: string | null } | null;
+  authorName: string | null;
+  authorDepartment?: string | { name: string; nameEn?: string | null } | null;
+  authorDepartmentEn?: string | null;
   isDeletedUser: boolean;
   latest: Report;
   versions: Report[];
+}
+
+export function formatPeerDepartment(
+  peer: Pick<PeerUserUpdate, 'authorDepartment' | 'authorDepartmentEn'>,
+  lang: 'ar' | 'en',
+): string | null {
+  if (!peer.authorDepartment) return null;
+  if (typeof peer.authorDepartment === 'string') {
+    return (lang === 'en' ? peer.authorDepartmentEn ?? peer.authorDepartment : peer.authorDepartment) || null;
+  }
+  return (lang === 'en' ? peer.authorDepartment.nameEn ?? peer.authorDepartment.name : peer.authorDepartment.name) || null;
 }
 
 export interface ReportContext {
@@ -61,7 +74,7 @@ export interface ReportContext {
 /** A report together with the full current project, peer reports, author history, and warnings. */
 export type ReportWithProject = Report & {
   project: Project;
-  peerReports?: Report[];
+  peerReports?: (Report | PeerUserUpdate)[];
   authorHistory?: Report[];
   hasConflict?: boolean;
   warnings?: ProjectWarning[];
